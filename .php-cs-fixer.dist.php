@@ -11,7 +11,7 @@ return $config->setRules(
         '@Symfony' => true,
         '@Symfony:risky' => true,
         '@PHP8x3Migration' => true,
-        '@PHP8x2Migration:risky' => true,
+        '@PHP8x3Migration:risky' => true,
         'concat_space' => ['spacing' => 'one'],
         'fopen_flags' => ['b_mode' => true],
         'native_function_invocation' => ['include' => ['@all']],

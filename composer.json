@@ -23,7 +23,7 @@
         "symfony/event-dispatcher": "^6.4.24||^7.0.3||^8.0"
     },
     "require-dev": {
-        "friendsofphp/php-cs-fixer": "^3.88.2",
+        "friendsofphp/php-cs-fixer": "^3.95.33",
         "phpunit/phpunit": "^12.3||^13.0",
         "symfony/filesystem": "^6.4.24||^7.3||^8.0"
     },
