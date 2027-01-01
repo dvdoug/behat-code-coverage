@@ -67,7 +67,7 @@ class Extension implements ExtensionInterface
                 ->arrayNode('filter')
                     ->addDefaultsIfNotSet()
                     ->children()
-                        ->scalarNode('includeUncoveredFiles')
+                        ->booleanNode('includeUncoveredFiles')
                             ->defaultTrue()
                         ->end()
                         ->scalarNode('processUncoveredFiles')
@@ -116,7 +116,7 @@ class Extension implements ExtensionInterface
                     ->children()
                         ->arrayNode('cobertura')
                             ->children()
-                                ->scalarNode('name')->defaultNull()->end()
+                                ->scalarNode('name')->defaultNull()->end() // php-code-coverage Cobertura reports have no project name; kept so existing configs still parse
                                 ->scalarNode('target')->isRequired()->cannotBeEmpty()->end()
                             ->end()
                         ->end()

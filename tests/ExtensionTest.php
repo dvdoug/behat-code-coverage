@@ -24,7 +24,9 @@ use SebastianBergmann\CodeCoverage\Driver\Xdebug3NotEnabledException;
 use SebastianBergmann\CodeCoverage\Filter;
 use SebastianBergmann\CodeCoverage\NoCodeCoverageDriverAvailableException;
 use SebastianBergmann\CodeCoverage\NoSupportedDriverAvailableException;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\Definition\NodeInterface;
+use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -46,6 +48,62 @@ class ExtensionTest extends TestCase
         );
 
         self::assertInstanceOf(NodeInterface::class, $config);
+    }
+
+    public function testIncludeUncoveredFilesRequiresBoolean(): void
+    {
+        $tree = (new ConfigurationTree())->getConfigTree(
+            [
+                'code_coverage' => new Extension(),
+            ]
+        );
+        $processor = new Processor();
+
+        $config = $processor->process($tree, [
+            [
+                'code_coverage' => [
+                    'filter' => [
+                        'includeUncoveredFiles' => false,
+                    ],
+                ],
+            ],
+        ]);
+        self::assertFalse($config['code_coverage']['filter']['includeUncoveredFiles']);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $processor->process($tree, [
+            [
+                'code_coverage' => [
+                    'filter' => [
+                        'includeUncoveredFiles' => 'false',
+                    ],
+                ],
+            ],
+        ]);
+    }
+
+    public function testCoberturaNameRemainsAccepted(): void
+    {
+        $tree = (new ConfigurationTree())->getConfigTree(
+            [
+                'code_coverage' => new Extension(),
+            ]
+        );
+
+        $config = (new Processor())->process($tree, [
+            [
+                'code_coverage' => [
+                    'reports' => [
+                        'cobertura' => [
+                            'target' => 'cobertura.xml',
+                            'name' => 'SomeName',
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+
+        self::assertSame('SomeName', $config['code_coverage']['reports']['cobertura']['name']);
     }
 
     public function testContainerLoads(): void

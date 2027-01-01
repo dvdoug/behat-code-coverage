@@ -80,8 +80,8 @@ For files, list them by **name**:
                 ],
             ])));
 
-Filters have two additional settings, to control how files that have not been covered should be handled in the report.
-By default uncovered files are **included** but not **processed**.
+Filters have an additional setting that controls whether files that have not been covered are included in the report.
+By default uncovered files are **included**.
 
 .. code:: php
 
@@ -260,14 +260,12 @@ between tools. It is configured by setting the
                 'reports' => [
                     'cobertura' => [
                         'target' => '<file>',  // no default value, you must specify
-                        'name' => '',
                     ],
                 ],
             ])));
 
 * The mandatory ``target`` key specifies the destination filename to use for the report. The reports are in XML format,
   an ``.xml`` file extension is suggested.
-* Optionally, you can configure the name of your project via the ``name`` key.
 
 Crap4j
 ^^^^^^
