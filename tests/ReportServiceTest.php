@@ -155,6 +155,35 @@ class ReportServiceTest extends TestCase
         $filesystem->remove($reportFilename);
     }
 
+    public function testCanGenerateSerializedReport(): void
+    {
+        $filesystem = new Filesystem();
+        $reportFilename = sys_get_temp_dir() . '/coverage.cov';
+        $filesystem->remove($reportFilename);
+
+        $driver = $this->createStub(Driver::class);
+        if (method_exists(Driver::class, 'granularity')) {
+            $driver->method('granularity')->willReturn(Granularity::Line);
+        }
+        $coverage = new CodeCoverage($driver, new Filter());
+
+        $reportService = new ReportService(
+            [
+                'serialized' => [
+                    'target' => $reportFilename,
+                    'includeGitInformation' => false,
+                ],
+            ]
+        );
+
+        $reportService->generateReport($coverage);
+        $report = file_get_contents($reportFilename);
+
+        self::assertNotEmpty($report);
+
+        $filesystem->remove($reportFilename);
+    }
+
     public function testCanGenerateHTMLReport(): void
     {
         $filesystem = new Filesystem();

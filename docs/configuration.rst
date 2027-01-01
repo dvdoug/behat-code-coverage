@@ -323,6 +323,8 @@ You can generate ".cov" reports by setting the ``serialized`` key.
 
 * The mandatory ``target`` key specifies the destination filename to use for the report. The reports are actually PHP,
   but a ``.cov`` file extension is customary.
+* ``includeGitInformation`` is applied when php-code-coverage 14 is installed. The php-code-coverage 12 PHP report
+  has no equivalent setting.
 
 PHPUnit XML
 ^^^^^^^^^^^

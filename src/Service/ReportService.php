@@ -122,6 +122,7 @@ class ReportService
         foreach ($this->config as $format => $config) {
             switch ($format) {
                 case 'php':
+                case 'serialized':
                     $report = new PHP();
                     $report->process($coverage, $config['target']);
                     break;
@@ -134,7 +135,7 @@ class ReportService
                     $report->process($coverage, $config['target'], $config['name']);
                     break;
                 case 'crap4j':
-                    $report = new Crap4j();
+                    $report = new Crap4j($config['threshold']);
                     $report->process($coverage, $config['target'], $config['name']);
                     break;
                 case 'html':
