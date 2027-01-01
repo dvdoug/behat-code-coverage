@@ -28,17 +28,11 @@ class ReportService
 {
     private array $config;
 
-    /**
-     * Constructor.
-     */
     public function __construct(array $reportConfig)
     {
         $this->config = $reportConfig;
     }
 
-    /**
-     * Generate report.
-     */
     public function generateReport(CodeCoverage $coverage): void
     {
         if (InstalledVersions::satisfies(new \Composer\Semver\VersionParser(), 'phpunit/php-code-coverage', '<14')) {
@@ -123,9 +117,6 @@ class ReportService
         }
     }
 
-    /**
-     * Generate report.
-     */
     private function generateReportPreV14(CodeCoverage $coverage): void
     {
         foreach ($this->config as $format => $config) {

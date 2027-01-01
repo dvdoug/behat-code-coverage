@@ -247,7 +247,6 @@ class Extension implements ExtensionInterface
 
     public function initCodeCoverage(Filter $filter, array $filterConfig, ?bool $branchPathConfig, string $cacheDir, OutputInterface $output): CodeCoverage
     {
-        // set up filter
         $files = [];
 
         foreach ($filterConfig['include']['directories'] as $directoryToInclude => $details) {
@@ -274,7 +273,6 @@ class Extension implements ExtensionInterface
             $filter->includeFile($file);
         }
 
-        // see if we can get a driver
         $selector = new Selector();
         $driver = $selector->forLineCoverage($filter);
         if ($branchPathConfig !== false) {
@@ -288,7 +286,6 @@ class Extension implements ExtensionInterface
             }
         }
 
-        // and init coverage
         $codeCoverage = new CodeCoverage($driver, $filter);
         $codeCoverage->cacheStaticAnalysis($cacheDir);
 
