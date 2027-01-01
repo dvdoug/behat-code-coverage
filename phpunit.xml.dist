@@ -5,7 +5,6 @@
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
          colors="true"
          bootstrap="vendor/autoload.php"
-         cacheResultFile="build/phpunit-cache/test-results"
          cacheDirectory="build/phpunit-cache"
          displayDetailsOnIncompleteTests="true"
          displayDetailsOnSkippedTests="true"
@@ -16,7 +15,6 @@
          displayDetailsOnPhpunitNotices="true"
          displayDetailsOnPhpunitDeprecations="true"
          displayDetailsOnAllIssues="true"
-         failOnPhpunitWarning="false"
 >
 
     <testsuites>
@@ -32,7 +30,7 @@
     </source>
 
   <!-- pathCoverage must be set false here for CI or PCOV fails. It is enabled via CLI for Xdebug -->
-  <coverage pathCoverage="false" cacheDirectory="build/phpunit-cache/coverage">
+  <coverage pathCoverage="false">
     <report>
       <html outputDirectory="build/coverage"/>
       <text outputFile="php://stdout" showUncoveredFiles="true"/>
