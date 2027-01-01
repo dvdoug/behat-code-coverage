@@ -36,9 +36,6 @@ class EventSubscriber implements EventSubscriberInterface
         ];
     }
 
-    /**
-     * Before Scenario/Outline Example hook.
-     */
     public function beforeScenario(ScenarioTested $event): void
     {
         if (!$this->coverage) {
@@ -51,9 +48,6 @@ class EventSubscriber implements EventSubscriberInterface
         $this->coverage->start($id);
     }
 
-    /**
-     * After Scenario/Outline Example hook.
-     */
     public function afterScenario(ScenarioTested $event): void
     {
         if (!$this->coverage) {
@@ -63,9 +57,6 @@ class EventSubscriber implements EventSubscriberInterface
         $this->coverage->stop();
     }
 
-    /**
-     * After Exercise hook.
-     */
     public function afterExercise(ExerciseCompleted $event): void
     {
         if (!$this->coverage) {

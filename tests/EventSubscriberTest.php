@@ -12,6 +12,7 @@ use Behat\Gherkin\Node\ScenarioNode;
 use Behat\Testwork\EventDispatcher\Event\ExerciseCompleted;
 use DVDoug\Behat\CodeCoverage\Service\ReportService;
 use DVDoug\Behat\CodeCoverage\Subscriber\EventSubscriber;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use SebastianBergmann\CodeCoverage\CodeCoverage;
 use SebastianBergmann\CodeCoverage\Data\RawCodeCoverageData as RawCodeCoverageDataV10;
@@ -38,32 +39,32 @@ class EventSubscriberTest extends TestCase
 
     public function testBeforeScenarioWithNoCoverage(): void
     {
-        $event = $this->createStub(ScenarioTested::class);
+        $event = $this->createMock(ScenarioTested::class);
+        $event->expects(self::never())->method('getScenario');
+        $event->expects(self::never())->method('getFeature');
 
         $subscriber = new EventSubscriber(new ReportService([]), null);
         $subscriber->beforeScenario($event);
-
-        self::assertTrue(true);
     }
 
+    #[DoesNotPerformAssertions]
     public function testAfterScenarioWithNoCoverage(): void
     {
         $event = $this->createStub(ScenarioTested::class);
 
         $subscriber = new EventSubscriber(new ReportService([]), null);
         $subscriber->afterScenario($event);
-
-        self::assertTrue(true);
     }
 
     public function testAfterExerciseWithNoCoverage(): void
     {
         $event = $this->createStub(ExerciseCompleted::class);
 
-        $subscriber = new EventSubscriber(new ReportService([]), null);
-        $subscriber->afterExercise($event);
+        $reportService = $this->createMock(ReportService::class);
+        $reportService->expects(self::never())->method('generateReport');
 
-        self::assertTrue(true);
+        $subscriber = new EventSubscriber($reportService, null);
+        $subscriber->afterExercise($event);
     }
 
     public function testScenarioWithCoverage(): void

@@ -14,9 +14,7 @@ use DVDoug\Behat\CodeCoverage\Service\ReportService;
 use DVDoug\Behat\CodeCoverage\Subscriber\EventSubscriber;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
-use ReflectionClass;
 use SebastianBergmann\CodeCoverage\CodeCoverage;
-use SebastianBergmann\CodeCoverage\Driver\Driver;
 use SebastianBergmann\CodeCoverage\Driver\Granularity;
 use SebastianBergmann\CodeCoverage\Driver\Selector;
 use SebastianBergmann\CodeCoverage\Driver\Xdebug2NotEnabledException;
@@ -80,44 +78,11 @@ class ExtensionTest extends TestCase
             $this->markTestSkipped('Requires code coverage enabled');
         }
 
-        $input = $this->createStub(InputInterface::class);
-        $output = $this->createStub(OutputInterface::class);
-
-        $container = new ContainerBuilder();
-
-        $container->set('cli.input', $input);
-        $container->set('cli.output', $output);
+        $container = $this->coverageContainer();
         $container->setDefinition(Extension::class, new Definition(Extension::class));
         $container->setDefinition(EventSubscriber::class, new Definition(EventSubscriber::class));
         $container->getDefinition(EventSubscriber::class)->setArgument(0, ReportService::class);
-        $container->setDefinition(Filter::class, new Definition(Filter::class));
-        $container->setDefinition(CodeCoverage::class, new Definition(CodeCoverage::class));
-
-        $container->setParameter('behat.code_coverage.config.branchAndPathCoverage', false);
-        $container->setParameter('behat.code_coverage.config.cache', sys_get_temp_dir());
-        $container->setParameter(
-            'behat.code_coverage.config.filter',
-            [
-                'include' => [
-                    'directories' => [
-                        '/tmp/foo' => ['suffix' => '.php', 'prefix' => ''],
-                    ],
-                    'files' => [
-                        '/tmp/foo',
-                    ],
-                ],
-                'exclude' => [
-                    'directories' => [
-                        '/tmp/foo' => ['suffix' => '.php', 'prefix' => ''],
-                    ],
-                    'files' => [
-                        '/tmp/foo',
-                    ],
-                ],
-                'includeUncoveredFiles' => true,
-                'processUncoveredFiles' => true,
-            ]
-        );
+        $this->configureCoverageParameters($container, false, true, true);
 
         $extension = new Extension();
         $extension->process($container);
@@ -136,44 +101,11 @@ class ExtensionTest extends TestCase
             $this->markTestSkipped('Requires code coverage enabled');
         }
 
-        $input = $this->createStub(InputInterface::class);
-        $output = $this->createStub(OutputInterface::class);
-
-        $container = new ContainerBuilder();
-
-        $container->set('cli.input', $input);
-        $container->set('cli.output', $output);
+        $container = $this->coverageContainer();
         $container->setDefinition(Extension::class, new Definition(Extension::class));
         $container->setDefinition(EventSubscriber::class, new Definition(EventSubscriber::class));
         $container->getDefinition(EventSubscriber::class)->setArgument(0, ReportService::class);
-        $container->setDefinition(Filter::class, new Definition(Filter::class));
-        $container->setDefinition(CodeCoverage::class, new Definition(CodeCoverage::class));
-
-        $container->setParameter('behat.code_coverage.config.branchAndPathCoverage', true);
-        $container->setParameter('behat.code_coverage.config.cache', sys_get_temp_dir());
-        $container->setParameter(
-            'behat.code_coverage.config.filter',
-            [
-                'include' => [
-                    'directories' => [
-                        '/tmp/foo' => ['suffix' => '.php', 'prefix' => ''],
-                    ],
-                    'files' => [
-                        '/tmp/foo',
-                    ],
-                ],
-                'exclude' => [
-                    'directories' => [
-                        '/tmp/foo' => ['suffix' => '.php', 'prefix' => ''],
-                    ],
-                    'files' => [
-                        '/tmp/foo',
-                    ],
-                ],
-                'includeUncoveredFiles' => false,
-                'processUncoveredFiles' => false,
-            ]
-        );
+        $this->configureCoverageParameters($container, true, false, false);
 
         $extension = new Extension();
         $extension->process($container);
@@ -186,46 +118,14 @@ class ExtensionTest extends TestCase
     {
         $input = $this->createStub(InputInterface::class);
         $input->method('hasParameterOption')->willReturnMap([['--no-coverage', true]]);
-        $output = $this->createStub(OutputInterface::class);
 
-        $container = new ContainerBuilder();
-
-        $container->set('cli.input', $input);
-        $container->set('cli.output', $output);
+        $container = $this->coverageContainer($input);
         $container->setDefinition(Extension::class, new Definition(Extension::class));
-        $container->setDefinition(Filter::class, new Definition(Filter::class));
-        $container->setDefinition(CodeCoverage::class, new Definition(CodeCoverage::class));
-
         $eventSubscriber = new Definition(EventSubscriber::class);
         $eventSubscriber->setArgument(0, ReportService::class);
         $eventSubscriber->setPublic(true);
         $container->setDefinition(EventSubscriber::class, $eventSubscriber);
-
-        $container->setParameter('behat.code_coverage.config.branchAndPathCoverage', false);
-        $container->setParameter('behat.code_coverage.config.cache', sys_get_temp_dir());
-        $container->setParameter(
-            'behat.code_coverage.config.filter',
-            [
-                'include' => [
-                    'directories' => [
-                        '/tmp/foo' => ['suffix' => '.php', 'prefix' => ''],
-                    ],
-                    'files' => [
-                        '/tmp/foo',
-                    ],
-                ],
-                'exclude' => [
-                    'directories' => [
-                        '/tmp/foo' => ['suffix' => '.php', 'prefix' => ''],
-                    ],
-                    'files' => [
-                        '/tmp/foo',
-                    ],
-                ],
-                'includeUncoveredFiles' => false,
-                'processUncoveredFiles' => false,
-            ]
-        );
+        $this->configureCoverageParameters($container, false, false, false);
 
         $extension = new Extension();
         $extension->process($container);
@@ -238,48 +138,12 @@ class ExtensionTest extends TestCase
     #[AllowMockObjectsWithoutExpectations]
     public function testContainerBuildsWithCoverageUnavailable(): void
     {
-        $driverClassReflection = new ReflectionClass(Driver::class);
-
-        $input = $this->createStub(InputInterface::class);
-        $output = $this->createStub(OutputInterface::class);
-
-        $container = new ContainerBuilder();
-
-        $container->set('cli.input', $input);
-        $container->set('cli.output', $output);
-        $container->setDefinition(Filter::class, new Definition(Filter::class));
-        $container->setDefinition(CodeCoverage::class, new Definition(CodeCoverage::class));
-
+        $container = $this->coverageContainer();
         $eventSubscriber = new Definition(EventSubscriber::class);
         $eventSubscriber->setArgument(0, ReportService::class);
         $eventSubscriber->setPublic(true);
         $container->setDefinition(EventSubscriber::class, $eventSubscriber);
-
-        $container->setParameter('behat.code_coverage.config.branchAndPathCoverage', false);
-        $container->setParameter('behat.code_coverage.config.cache', sys_get_temp_dir());
-        $container->setParameter(
-            'behat.code_coverage.config.filter',
-            [
-                'include' => [
-                    'directories' => [
-                        '/tmp/foo' => ['suffix' => '.php', 'prefix' => ''],
-                    ],
-                    'files' => [
-                        '/tmp/foo',
-                    ],
-                ],
-                'exclude' => [
-                    'directories' => [
-                        '/tmp/foo' => ['suffix' => '.php', 'prefix' => ''],
-                    ],
-                    'files' => [
-                        '/tmp/foo',
-                    ],
-                ],
-                'includeUncoveredFiles' => false,
-                'processUncoveredFiles' => false,
-            ]
-        );
+        $this->configureCoverageParameters($container, false, false, false);
 
         $extension = $this->createPartialMock(Extension::class, ['initCodeCoverage']);
         if (class_exists(NoSupportedDriverAvailableException::class)) {
@@ -293,5 +157,46 @@ class ExtensionTest extends TestCase
         $container->compile();
 
         self::assertNull($container->getDefinition(EventSubscriber::class)->getArgument(1));
+    }
+
+    private function coverageContainer(?InputInterface $input = null, ?OutputInterface $output = null): ContainerBuilder
+    {
+        $container = new ContainerBuilder();
+
+        $container->set('cli.input', $input ?? $this->createStub(InputInterface::class));
+        $container->set('cli.output', $output ?? $this->createStub(OutputInterface::class));
+        $container->setDefinition(Filter::class, new Definition(Filter::class));
+        $container->setDefinition(CodeCoverage::class, new Definition(CodeCoverage::class));
+
+        return $container;
+    }
+
+    private function configureCoverageParameters(ContainerBuilder $container, bool $branchAndPathCoverage, bool $includeUncoveredFiles, bool $processUncoveredFiles): void
+    {
+        $container->setParameter('behat.code_coverage.config.branchAndPathCoverage', $branchAndPathCoverage);
+        $container->setParameter('behat.code_coverage.config.cache', sys_get_temp_dir());
+        $container->setParameter(
+            'behat.code_coverage.config.filter',
+            [
+                'include' => [
+                    'directories' => [
+                        '/tmp/foo' => ['suffix' => '.php', 'prefix' => ''],
+                    ],
+                    'files' => [
+                        '/tmp/foo',
+                    ],
+                ],
+                'exclude' => [
+                    'directories' => [
+                        '/tmp/foo' => ['suffix' => '.php', 'prefix' => ''],
+                    ],
+                    'files' => [
+                        '/tmp/foo',
+                    ],
+                ],
+                'includeUncoveredFiles' => $includeUncoveredFiles,
+                'processUncoveredFiles' => $processUncoveredFiles,
+            ]
+        );
     }
 }
