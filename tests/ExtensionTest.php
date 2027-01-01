@@ -17,8 +17,8 @@ use PHPUnit\Framework\TestCase;
 use SebastianBergmann\CodeCoverage\CodeCoverage;
 use SebastianBergmann\CodeCoverage\Driver\Granularity;
 use SebastianBergmann\CodeCoverage\Driver\Selector;
-use SebastianBergmann\CodeCoverage\Driver\Xdebug2NotEnabledException;
-use SebastianBergmann\CodeCoverage\Driver\Xdebug3NotEnabledException;
+use SebastianBergmann\CodeCoverage\Driver\XdebugNotAvailableException;
+use SebastianBergmann\CodeCoverage\Driver\XdebugNotEnabledException;
 use SebastianBergmann\CodeCoverage\Filter;
 use SebastianBergmann\CodeCoverage\NoCodeCoverageDriverAvailableException;
 use SebastianBergmann\CodeCoverage\NoSupportedDriverAvailableException;
@@ -132,7 +132,7 @@ class ExtensionTest extends TestCase
         try {
             $selector = new Selector();
             $selector->forLineCoverage(new Filter());
-        } catch (NoSupportedDriverAvailableException|NoCodeCoverageDriverAvailableException|Xdebug2NotEnabledException|Xdebug3NotEnabledException $e) {
+        } catch (NoSupportedDriverAvailableException|NoCodeCoverageDriverAvailableException|XdebugNotEnabledException|XdebugNotAvailableException $e) {
             $this->markTestSkipped('Requires code coverage enabled');
         }
 
@@ -155,7 +155,7 @@ class ExtensionTest extends TestCase
         try {
             $selector = new Selector();
             $selector->forLineCoverage(new Filter());
-        } catch (NoSupportedDriverAvailableException|NoCodeCoverageDriverAvailableException|Xdebug2NotEnabledException|Xdebug3NotEnabledException $e) {
+        } catch (NoSupportedDriverAvailableException|NoCodeCoverageDriverAvailableException|XdebugNotEnabledException|XdebugNotAvailableException $e) {
             $this->markTestSkipped('Requires code coverage enabled');
         }
 
