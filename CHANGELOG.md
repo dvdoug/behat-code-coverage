@@ -1,6 +1,11 @@
 # Changelog
 
 ## [Unreleased] - 2026-xx-xx
+### Fixed
+- `includeUncoveredFiles` is now a boolean setting, so values such as the string `"false"` are rejected instead of being treated as true
+
+### Changed
+- Cobertura reports do not support a project `name`; the unused option is no longer documented
 
 ## [5.5.0] - 2026-06-28
 ### Added
