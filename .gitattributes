@@ -6,3 +6,4 @@
 /tests export-ignore
 /.* export-ignore
 /*.dist export-ignore
+/*.dist.php export-ignore

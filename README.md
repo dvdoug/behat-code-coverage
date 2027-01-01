@@ -12,4 +12,4 @@ reports that are familiar to developers and interoperable with other tooling.
 See [documentation](https://behat.cc/) for more details.
 
 ## License
-Licensed under [BSD-2-Clause License](LICENSE).
+Licensed under [BSD-2-Clause License](license.txt).
