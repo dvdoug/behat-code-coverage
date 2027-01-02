@@ -1,6 +1,10 @@
 # Changelog
 
 ## [Unreleased] - 2026-xx-xx
+### Added
+- Allow the static analysis cache to be disabled by setting `cache` to `false` or `null`
+- Add a `--warm-coverage-cache` CLI option to populate the static analysis cache without running scenarios
+
 ### Fixed
 - `includeUncoveredFiles` is now a boolean setting, so values such as the string `"false"` are rejected instead of being treated as true
 - Honour the Crap4j `threshold` option and generate `serialized` reports when php-code-coverage 12 is installed
