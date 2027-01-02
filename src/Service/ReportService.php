@@ -21,8 +21,14 @@ use SebastianBergmann\CodeCoverage\Report\Text;
 use SebastianBergmann\CodeCoverage\Report\Thresholds;
 use SebastianBergmann\CodeCoverage\Report\Xml\Facade as XmlFacade;
 use SebastianBergmann\CodeCoverage\Serialization\Serializer;
+use RuntimeException;
 
+use function dirname;
+use function file_put_contents;
+use function is_dir;
+use function mkdir;
 use function sprintf;
+use function str_contains;
 
 class ReportService
 {
@@ -176,7 +182,11 @@ class ReportService
                         $config['showUncoveredFiles'],
                         $config['showOnlySummary']
                     );
-                    echo $report->process($coverage, $config['showColors']);
+                    $buffer = $report->process($coverage, $config['showColors']);
+                    if ($config['target'] !== null) {
+                        $this->writeTextReport($config['target'], $buffer);
+                    }
+                    echo $buffer;
                     break;
                 case 'xml':
                     $report = new XmlFacade('');
@@ -187,6 +197,20 @@ class ReportService
                     $report->process($coverage, $config['target']);
                     break;
             }
+        }
+    }
+
+    private function writeTextReport(string $target, string $buffer): void
+    {
+        if (!str_contains($target, '://')) {
+            $directory = dirname($target);
+            if (!is_dir($directory) && !mkdir($directory, 0o777, true) && !is_dir($directory)) {
+                throw new RuntimeException(sprintf('Directory "%s" could not be created', $directory));
+            }
+        }
+
+        if (file_put_contents($target, $buffer) === false) {
+            throw new RuntimeException(sprintf('Could not write text report to "%s"', $target));
         }
     }
 }

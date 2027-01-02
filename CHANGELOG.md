@@ -8,9 +8,11 @@
 ### Fixed
 - `includeUncoveredFiles` is now a boolean setting, so values such as the string `"false"` are rejected instead of being treated as true
 - Honour the Crap4j `threshold` option and generate `serialized` reports when php-code-coverage 12 is installed
+- Honour the text report `target` option when php-code-coverage 12 is installed
 
 ### Changed
 - Cobertura reports do not support a project `name`; the unused option is no longer documented
+- Document that Xdebug coverage requires Behat's `--xdebug` flag, and that Xdebug 3 also needs coverage mode enabled
 
 ## [5.5.0] - 2026-06-28
 ### Added

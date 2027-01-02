@@ -47,6 +47,40 @@ class ReportServiceTest extends TestCase
         self::assertNotEmpty($report);
     }
 
+    public function testCanGenerateTextReportToFile(): void
+    {
+        $filesystem = new Filesystem();
+        $reportDirectory = sys_get_temp_dir() . '/report-text';
+        $reportFilename = $reportDirectory . '/coverage.txt';
+        $filesystem->remove($reportDirectory);
+
+        $driver = $this->createStub(Driver::class);
+        $coverage = new CodeCoverage($driver, new Filter());
+
+        $reportService = new ReportService(
+            [
+                'text' => [
+                    'target' => $reportFilename,
+                    'lowUpperBound' => 50,
+                    'highLowerBound' => 90,
+                    'showColors' => true,
+                    'showUncoveredFiles' => true,
+                    'showOnlySummary' => true,
+                ],
+            ]
+        );
+
+        ob_start();
+        $reportService->generateReport($coverage);
+        $stdout = ob_get_clean();
+
+        self::assertNotEmpty($stdout);
+        self::assertFileExists($reportFilename);
+        self::assertSame($stdout, file_get_contents($reportFilename));
+
+        $filesystem->remove($reportDirectory);
+    }
+
     public function testCanGenerateCloverReport(): void
     {
         $filesystem = new Filesystem();
