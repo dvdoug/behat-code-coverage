@@ -90,6 +90,39 @@ class EventSubscriberTest extends TestCase
         $subscriber->afterScenario($event);
     }
 
+    public function testScenarioCoverageIdUsesFeatureFileAndLine(): void
+    {
+        $codeCoverage = $this->coverageCollectingOneLine();
+
+        $subscriber = new EventSubscriber(new ReportService([]), $codeCoverage);
+        $subscriber->beforeScenario($this->scenarioEvent('/tmp/file.feature', 'Maths', 1, 123));
+        $subscriber->afterScenario($this->createStub(ScenarioTested::class));
+
+        self::assertArrayHasKey('/tmp/file.feature:123', $codeCoverage->getTests());
+    }
+
+    public function testScenarioCoverageIdWhenFeatureFileIsNull(): void
+    {
+        $codeCoverage = $this->coverageCollectingOneLine();
+
+        $subscriber = new EventSubscriber(new ReportService([]), $codeCoverage);
+        $subscriber->beforeScenario($this->scenarioEvent(null, 'In memory maths', 4, 12));
+        $subscriber->afterScenario($this->createStub(ScenarioTested::class));
+
+        self::assertArrayHasKey('In memory maths:4:12', $codeCoverage->getTests());
+    }
+
+    public function testScenarioCoverageIdWhenFeatureFileAndTitleAreNull(): void
+    {
+        $codeCoverage = $this->coverageCollectingOneLine();
+
+        $subscriber = new EventSubscriber(new ReportService([]), $codeCoverage);
+        $subscriber->beforeScenario($this->scenarioEvent(null, null, 4, 12));
+        $subscriber->afterScenario($this->createStub(ScenarioTested::class));
+
+        self::assertArrayHasKey('feature:4:12', $codeCoverage->getTests());
+    }
+
     public function testAfterExerciseWithCoverage(): void
     {
         $event = $this->createStub(ExerciseCompleted::class);
@@ -103,5 +136,35 @@ class EventSubscriberTest extends TestCase
 
         $subscriber = new EventSubscriber($reportService, $codeCoverage);
         $subscriber->afterExercise($event);
+    }
+
+    private function coverageCollectingOneLine(): CodeCoverage
+    {
+        $driver = $this->createStub(Driver::class);
+        $driver->method('stop')->willReturn(RawCodeCoverageData::fromXdebugWithPathCoverage([
+            '/tmp/foo.php' => [
+                'lines' => [1 => 1],
+                'functions' => [],
+            ],
+        ]));
+
+        return new CodeCoverage($driver, new Filter());
+    }
+
+    private function scenarioEvent(?string $file, ?string $title, int $featureLine, int $scenarioLine): ScenarioTested
+    {
+        $scenario = $this->createStub(ScenarioNode::class);
+        $scenario->method('getLine')->willReturn($scenarioLine);
+
+        $feature = $this->createStub(FeatureNode::class);
+        $feature->method('getFile')->willReturn($file);
+        $feature->method('getTitle')->willReturn($title);
+        $feature->method('getLine')->willReturn($featureLine);
+
+        $event = $this->createStub(ScenarioTested::class);
+        $event->method('getScenario')->willReturn($scenario);
+        $event->method('getFeature')->willReturn($feature);
+
+        return $event;
     }
 }

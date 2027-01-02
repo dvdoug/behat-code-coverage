@@ -8,10 +8,13 @@ namespace DVDoug\Behat\CodeCoverage\Subscriber;
 
 use Behat\Behat\EventDispatcher\Event\ExampleTested;
 use Behat\Behat\EventDispatcher\Event\ScenarioTested;
+use Behat\Gherkin\Node\FeatureNode;
 use Behat\Testwork\EventDispatcher\Event\ExerciseCompleted;
 use DVDoug\Behat\CodeCoverage\Service\ReportService;
 use SebastianBergmann\CodeCoverage\CodeCoverage;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+
+use function sprintf;
 
 class EventSubscriber implements EventSubscriberInterface
 {
@@ -42,10 +45,27 @@ class EventSubscriber implements EventSubscriberInterface
             return;
         }
 
-        $node = $event->getScenario();
-        $id = $event->getFeature()->getFile() . ':' . $node->getLine();
+        $this->coverage->start($this->coverageTestId($event));
+    }
 
-        $this->coverage->start($id);
+    /**
+     * FeatureNode::getFile() may be null when a feature was not loaded from disk.
+     */
+    private function coverageTestId(ScenarioTested $event): string
+    {
+        $feature = $event->getFeature();
+        $source = $feature->getFile();
+
+        if ($source === null || $source === '') {
+            $source = $this->featureFallbackId($feature);
+        }
+
+        return $source . ':' . $event->getScenario()->getLine();
+    }
+
+    private function featureFallbackId(FeatureNode $feature): string
+    {
+        return sprintf('%s:%d', $feature->getTitle() ?? 'feature', $feature->getLine());
     }
 
     public function afterScenario(ScenarioTested $event): void
