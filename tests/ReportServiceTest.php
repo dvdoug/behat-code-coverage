@@ -17,8 +17,10 @@ use SebastianBergmann\CodeCoverage\Driver\XdebugNotEnabledException;
 use SebastianBergmann\CodeCoverage\Filter;
 use SebastianBergmann\CodeCoverage\NoCodeCoverageDriverAvailableException;
 use SebastianBergmann\CodeCoverage\NoSupportedDriverAvailableException;
+use SebastianBergmann\CodeCoverage\Report\Html\Views;
 use Symfony\Component\Filesystem\Filesystem;
 
+use function enum_exists;
 use function file_get_contents;
 use function file_put_contents;
 use function glob;
@@ -238,37 +240,101 @@ class ReportServiceTest extends TestCase
 
         $reportService = new ReportService(
             [
-                'html' => [
-                    'target' => $reportDirectory,
-                    'lowUpperBound' => 50,
-                    'highLowerBound' => 90,
-                    'colors' => [
-                        'successLow' => '#d6e6f2',
-                        'successLowDark' => '#1e3550',
-                        'successMedium' => '#b3d1e8',
-                        'successMediumDark' => '#2d4f6e',
-                        'successHigh' => '#8cb4d5',
-                        'successHighDark' => '#2a4a6b',
-                        'successBar' => '#1a73b4',
-                        'successBarDark' => '#1560a0',
-                        'warning' => '#fdf0d5',
-                        'warningDark' => '#3d3010',
-                        'warningBar' => '#e5a100',
-                        'warningBarDark' => '#b88a00',
-                        'danger' => '#fad4c0',
-                        'dangerDark' => '#4a2a10',
-                        'dangerBar' => '#d45500',
-                        'dangerBarDark' => '#b54400',
-                        'breadcrumbs' => 'var(--bs-gray-200)',
-                        'breadcrumbsDark' => 'var(--bs-gray-800)',
-                    ],
-                    'customCSSFile' => null,
-                ],
+                'html' => $this->htmlReportConfig($reportDirectory),
             ]
         );
 
         $reportService->generateReport($coverage);
         self::assertFileExists($reportDirectory . '/index.html');
+        if (enum_exists(Views::class)) {
+            self::assertFileExists($reportDirectory . '/_classes/index.html');
+        }
+
+        $filesystem->remove($reportDirectory);
+    }
+
+    public function testCanGenerateHTMLReportWithOnlyFileView(): void
+    {
+        $filesystem = new Filesystem();
+        $reportDirectory = sys_get_temp_dir() . '/report-html-file-view';
+        $filesystem->remove($reportDirectory);
+
+        $driver = $this->createStub(Driver::class);
+        $coverage = new CodeCoverage($driver, new Filter());
+
+        $config = $this->htmlReportConfig($reportDirectory);
+        $config['fileView'] = true;
+        $config['classView'] = false;
+
+        $reportService = new ReportService(
+            [
+                'html' => $config,
+            ]
+        );
+
+        $reportService->generateReport($coverage);
+        self::assertFileExists($reportDirectory . '/index.html');
+        if (enum_exists(Views::class)) {
+            self::assertDirectoryDoesNotExist($reportDirectory . '/_classes');
+        }
+
+        $filesystem->remove($reportDirectory);
+    }
+
+    public function testCanGenerateHTMLReportWithOnlyClassView(): void
+    {
+        $filesystem = new Filesystem();
+        $reportDirectory = sys_get_temp_dir() . '/report-html-class-view';
+        $filesystem->remove($reportDirectory);
+
+        $driver = $this->createStub(Driver::class);
+        $coverage = new CodeCoverage($driver, new Filter());
+
+        $config = $this->htmlReportConfig($reportDirectory);
+        $config['fileView'] = false;
+        $config['classView'] = true;
+
+        $reportService = new ReportService(
+            [
+                'html' => $config,
+            ]
+        );
+
+        $reportService->generateReport($coverage);
+        self::assertFileExists($reportDirectory . '/index.html');
+        if (enum_exists(Views::class)) {
+            self::assertDirectoryDoesNotExist($reportDirectory . '/_classes');
+        }
+
+        $filesystem->remove($reportDirectory);
+    }
+
+    public function testHtmlViewOptionsAreIgnoredWhenUnsupported(): void
+    {
+        if (enum_exists(Views::class)) {
+            $this->markTestSkipped('HTML views are supported by the installed php-code-coverage');
+        }
+
+        $filesystem = new Filesystem();
+        $reportDirectory = sys_get_temp_dir() . '/report-html-views-unsupported';
+        $filesystem->remove($reportDirectory);
+
+        $driver = $this->createStub(Driver::class);
+        $coverage = new CodeCoverage($driver, new Filter());
+
+        $config = $this->htmlReportConfig($reportDirectory);
+        $config['fileView'] = false;
+        $config['classView'] = true;
+
+        $reportService = new ReportService(
+            [
+                'html' => $config,
+            ]
+        );
+
+        $reportService->generateReport($coverage);
+        self::assertFileExists($reportDirectory . '/index.html');
+        self::assertDirectoryDoesNotExist($reportDirectory . '/_classes');
 
         $filesystem->remove($reportDirectory);
     }
@@ -424,5 +490,35 @@ class ReportServiceTest extends TestCase
         }
 
         return false;
+    }
+
+    private function htmlReportConfig(string $target): array
+    {
+        return [
+            'target' => $target,
+            'lowUpperBound' => 50,
+            'highLowerBound' => 90,
+            'colors' => [
+                'successLow' => '#d6e6f2',
+                'successLowDark' => '#1e3550',
+                'successMedium' => '#b3d1e8',
+                'successMediumDark' => '#2d4f6e',
+                'successHigh' => '#8cb4d5',
+                'successHighDark' => '#2a4a6b',
+                'successBar' => '#1a73b4',
+                'successBarDark' => '#1560a0',
+                'warning' => '#fdf0d5',
+                'warningDark' => '#3d3010',
+                'warningBar' => '#e5a100',
+                'warningBarDark' => '#b88a00',
+                'danger' => '#fad4c0',
+                'dangerDark' => '#4a2a10',
+                'dangerBar' => '#d45500',
+                'dangerBarDark' => '#b54400',
+                'breadcrumbs' => 'var(--bs-gray-200)',
+                'breadcrumbsDark' => 'var(--bs-gray-800)',
+            ],
+            'customCSSFile' => null,
+        ];
     }
 }

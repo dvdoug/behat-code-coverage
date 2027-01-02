@@ -115,6 +115,95 @@ class ExtensionTest extends TestCase
         ]);
     }
 
+    public function testHtmlViewsDefaultToBothEnabled(): void
+    {
+        $tree = (new ConfigurationTree())->getConfigTree(
+            [
+                'code_coverage' => new Extension(),
+            ]
+        );
+
+        $config = (new Processor())->process($tree, [
+            [
+                'code_coverage' => [
+                    'reports' => [
+                        'html' => [
+                            'target' => 'coverage-html',
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+
+        self::assertTrue($config['code_coverage']['reports']['html']['fileView']);
+        self::assertTrue($config['code_coverage']['reports']['html']['classView']);
+    }
+
+    public function testHtmlViewsAcceptIndependentBooleans(): void
+    {
+        $tree = (new ConfigurationTree())->getConfigTree(
+            [
+                'code_coverage' => new Extension(),
+            ]
+        );
+        $processor = new Processor();
+
+        $config = $processor->process($tree, [
+            [
+                'code_coverage' => [
+                    'reports' => [
+                        'html' => [
+                            'target' => 'coverage-html',
+                            'fileView' => false,
+                            'classView' => true,
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+
+        self::assertFalse($config['code_coverage']['reports']['html']['fileView']);
+        self::assertTrue($config['code_coverage']['reports']['html']['classView']);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $processor->process($tree, [
+            [
+                'code_coverage' => [
+                    'reports' => [
+                        'html' => [
+                            'target' => 'coverage-html',
+                            'fileView' => 'false',
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+    }
+
+    public function testHtmlViewsCannotBothBeDisabled(): void
+    {
+        $tree = (new ConfigurationTree())->getConfigTree(
+            [
+                'code_coverage' => new Extension(),
+            ]
+        );
+
+        $this->expectException(InvalidConfigurationException::class);
+        (new Processor())->process($tree, [
+            [
+                'code_coverage' => [
+                    'reports' => [
+                        'html' => [
+                            'target' => 'coverage-html',
+                            'fileView' => false,
+                            'classView' => false,
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+    }
+
     public function testCoberturaNameRemainsAccepted(): void
     {
         $config = (new Processor())->process($this->extensionConfigTree(), [

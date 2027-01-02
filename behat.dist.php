@@ -30,6 +30,8 @@ return (new Config())
                 ],
                 'html' => [
                     'target' => 'build/coverage-behat',
+                    'fileView' => true,
+                    'classView' => true,
                 ],
                 'openclover' => [
                     'target' => 'build/coverage-behat/openclover.xml',
