@@ -6,12 +6,15 @@ declare(strict_types=1);
 
 namespace DVDoug\Behat\CodeCoverage\Test;
 
+use Behat\Testwork\ServiceContainer\Configuration\ConfigurationTree;
 use DVDoug\Behat\CodeCoverage\Extension;
 use DVDoug\Behat\CodeCoverage\Service\ReportService;
 use DVDoug\Behat\CodeCoverage\Subscriber\EventSubscriber;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 use SebastianBergmann\CodeCoverage\CodeCoverage;
+use SebastianBergmann\CodeCoverage\Driver\Driver;
 use SebastianBergmann\CodeCoverage\Driver\Granularity;
 use SebastianBergmann\CodeCoverage\Driver\Selector;
 use SebastianBergmann\CodeCoverage\Driver\XdebugNotAvailableException;
@@ -29,8 +32,13 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 
-use function sys_get_temp_dir;
 use function class_exists;
+use function enum_exists;
+use function extension_loaded;
+use function in_array;
+use function method_exists;
+use function sys_get_temp_dir;
+use function xdebug_info;
 
 class ExtensionTest extends TestCase
 {
@@ -141,16 +149,58 @@ class ExtensionTest extends TestCase
         self::assertTrue($container->hasParameter('behat.code_coverage.config.filter'));
         self::assertTrue($container->hasParameter('behat.code_coverage.config.reports'));
         self::assertTrue($container->hasParameter('behat.code_coverage.config.branchAndPathCoverage'));
+        self::assertTrue($container->hasParameter('behat.code_coverage.config.granularity'));
+    }
+
+    public function testBranchAndPathCoverageStillAcceptsBooleanValues(): void
+    {
+        $processor = new Processor();
+
+        $enabled = $processor->process($this->extensionConfigTree(), [
+            [
+                'branchAndPathCoverage' => true,
+            ],
+        ]);
+        self::assertTrue($enabled['branchAndPathCoverage']);
+
+        $disabled = $processor->process($this->extensionConfigTree(), [
+            [
+                'branchAndPathCoverage' => false,
+            ],
+        ]);
+        self::assertFalse($disabled['branchAndPathCoverage']);
+    }
+
+    public function testGranularityAcceptsSupportedValues(): void
+    {
+        $processor = new Processor();
+
+        foreach (['line', 'lineAndBranch', 'lineBranchAndPath'] as $granularity) {
+            $config = $processor->process($this->extensionConfigTree(), [
+                [
+                    'granularity' => $granularity,
+                ],
+            ]);
+            self::assertSame($granularity, $config['granularity']);
+        }
+
+        $defaults = $processor->process($this->extensionConfigTree(), [[]]);
+        self::assertNull($defaults['granularity']);
+    }
+
+    public function testGranularityRejectsUnknownValue(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        (new Processor())->process($this->extensionConfigTree(), [
+            [
+                'granularity' => 'branch',
+            ],
+        ]);
     }
 
     public function testContainerBuildsIncludingCoveredFiles(): void
     {
-        try {
-            $selector = new Selector();
-            $selector->forLineCoverage(new Filter());
-        } catch (NoSupportedDriverAvailableException|NoCodeCoverageDriverAvailableException|XdebugNotEnabledException|XdebugNotAvailableException $e) {
-            $this->markTestSkipped('Requires code coverage enabled');
-        }
+        $this->skipUnlessCoverageDriverIsAvailable();
 
         $container = $this->coverageContainer();
         $container->setDefinition(Extension::class, new Definition(Extension::class));
@@ -168,12 +218,7 @@ class ExtensionTest extends TestCase
 
     public function testContainerBuildsExcludingCoveredFiles(): void
     {
-        try {
-            $selector = new Selector();
-            $selector->forLineCoverage(new Filter());
-        } catch (NoSupportedDriverAvailableException|NoCodeCoverageDriverAvailableException|XdebugNotEnabledException|XdebugNotAvailableException $e) {
-            $this->markTestSkipped('Requires code coverage enabled');
-        }
+        $this->skipUnlessCoverageDriverIsAvailable();
 
         $container = $this->coverageContainer();
         $container->setDefinition(Extension::class, new Definition(Extension::class));
@@ -233,6 +278,59 @@ class ExtensionTest extends TestCase
         self::assertNull($container->getDefinition(EventSubscriber::class)->getArgument(1));
     }
 
+    public function testInitCodeCoverageHonoursLineGranularity(): void
+    {
+        $this->skipUnlessCoverageDriverIsAvailable();
+
+        $coverage = $this->initCoverage(false, 'line');
+        self::assertSame('line', $this->driverGranularityName($coverage));
+    }
+
+    public function testInitCodeCoverageHonoursLineBranchAndPathGranularity(): void
+    {
+        $this->skipUnlessXdebugCoverageIsAvailable();
+
+        $coverage = $this->initCoverage(false, 'lineBranchAndPath');
+        self::assertSame('lineBranchAndPath', $this->driverGranularityName($coverage));
+    }
+
+    public function testInitCodeCoverageHonoursLineAndBranchGranularityWhenSupported(): void
+    {
+        $this->skipUnlessXdebugCoverageIsAvailable();
+
+        $coverage = $this->initCoverage(false, 'lineAndBranch');
+        if ($this->supportsLineAndBranchGranularity()) {
+            self::assertSame('lineAndBranch', $this->driverGranularityName($coverage));
+        } else {
+            // php-code-coverage 12.5 and 14.0-14.1 can only collect branch data together with path data
+            self::assertSame('lineBranchAndPath', $this->driverGranularityName($coverage));
+        }
+    }
+
+    public function testBranchAndPathCoverageFalseStillSelectsLineCoverage(): void
+    {
+        $this->skipUnlessCoverageDriverIsAvailable();
+
+        $coverage = $this->initCoverage(false, null);
+        self::assertSame('line', $this->driverGranularityName($coverage));
+    }
+
+    public function testBranchAndPathCoverageTrueStillSelectsPathCoverageWhenAvailable(): void
+    {
+        $this->skipUnlessXdebugCoverageIsAvailable();
+
+        $coverage = $this->initCoverage(true, null);
+        self::assertSame('lineBranchAndPath', $this->driverGranularityName($coverage));
+    }
+
+    public function testGranularityTakesPrecedenceOverBranchAndPathCoverage(): void
+    {
+        $this->skipUnlessCoverageDriverIsAvailable();
+
+        $coverage = $this->initCoverage(true, 'line');
+        self::assertSame('line', $this->driverGranularityName($coverage));
+    }
+
     private function extensionConfigTree(): NodeInterface
     {
         $extension = new Extension();
@@ -256,9 +354,10 @@ class ExtensionTest extends TestCase
         return $container;
     }
 
-    private function configureCoverageParameters(ContainerBuilder $container, bool $branchAndPathCoverage, bool $includeUncoveredFiles, bool $processUncoveredFiles): void
+    private function configureCoverageParameters(ContainerBuilder $container, bool $branchAndPathCoverage, bool $includeUncoveredFiles, bool $processUncoveredFiles, ?string $granularity = null): void
     {
         $container->setParameter('behat.code_coverage.config.branchAndPathCoverage', $branchAndPathCoverage);
+        $container->setParameter('behat.code_coverage.config.granularity', $granularity);
         $container->setParameter('behat.code_coverage.config.cache', sys_get_temp_dir());
         $container->setParameter(
             'behat.code_coverage.config.filter',
@@ -283,5 +382,79 @@ class ExtensionTest extends TestCase
                 'processUncoveredFiles' => $processUncoveredFiles,
             ]
         );
+    }
+
+    private function skipUnlessCoverageDriverIsAvailable(): void
+    {
+        try {
+            $this->selectLineCoverageDriver();
+        } catch (NoSupportedDriverAvailableException|NoCodeCoverageDriverAvailableException|XdebugNotEnabledException|XdebugNotAvailableException $e) {
+            $this->markTestSkipped('Requires code coverage enabled');
+        }
+    }
+
+    private function skipUnlessXdebugCoverageIsAvailable(): void
+    {
+        $this->skipUnlessCoverageDriverIsAvailable();
+        if (!extension_loaded('xdebug') || !in_array('coverage', xdebug_info('mode'), true)) {
+            $this->markTestSkipped('Requires Xdebug coverage');
+        }
+    }
+
+    private function selectLineCoverageDriver(): void
+    {
+        $selector = new Selector();
+        if (method_exists($selector, 'select') && enum_exists(Granularity::class)) {
+            $selector->select(new Filter(), Granularity::Line);
+
+            return;
+        }
+
+        $selector->forLineCoverage(new Filter());
+    }
+
+    private function initCoverage(?bool $branchAndPathCoverage, ?string $granularity): CodeCoverage
+    {
+        $output = $this->createStub(OutputInterface::class);
+
+        return (new Extension())->initCodeCoverage(
+            new Filter(),
+            [
+                'include' => [
+                    'directories' => [],
+                    'files' => [],
+                ],
+                'exclude' => [
+                    'directories' => [],
+                    'files' => [],
+                ],
+                'includeUncoveredFiles' => false,
+            ],
+            $branchAndPathCoverage,
+            sys_get_temp_dir(),
+            $output,
+            $granularity
+        );
+    }
+
+    private function driverGranularityName(CodeCoverage $coverage): string
+    {
+        $driver = (new ReflectionProperty(CodeCoverage::class, 'driver'))->getValue($coverage);
+        self::assertInstanceOf(Driver::class, $driver);
+
+        if (method_exists($driver, 'granularity')) {
+            return match ($driver->granularity()) {
+                Granularity::Line => 'line',
+                Granularity::LineAndBranch => 'lineAndBranch',
+                Granularity::LineBranchAndPath => 'lineBranchAndPath',
+            };
+        }
+
+        return $driver->collectsBranchAndPathCoverage() ? 'lineBranchAndPath' : 'line';
+    }
+
+    private function supportsLineAndBranchGranularity(): bool
+    {
+        return method_exists(Selector::class, 'select') && enum_exists(Granularity::class);
     }
 }
