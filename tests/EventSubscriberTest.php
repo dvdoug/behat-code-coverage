@@ -9,6 +9,7 @@ namespace DVDoug\Behat\CodeCoverage\Test;
 use Behat\Behat\EventDispatcher\Event\ScenarioTested;
 use Behat\Gherkin\Node\FeatureNode;
 use Behat\Gherkin\Node\ScenarioNode;
+use Behat\Testwork\EventDispatcher\Event\AfterExerciseAborted;
 use Behat\Testwork\EventDispatcher\Event\ExerciseCompleted;
 use DVDoug\Behat\CodeCoverage\Service\ReportService;
 use DVDoug\Behat\CodeCoverage\Subscriber\EventSubscriber;
@@ -85,9 +86,64 @@ class EventSubscriberTest extends TestCase
 
         $subscriber = new EventSubscriber(new ReportService([]), $codeCoverage);
         $subscriber->beforeScenario($event);
-
-        $subscriber = new EventSubscriber(new ReportService([]), $codeCoverage);
         $subscriber->afterScenario($event);
+    }
+
+    public function testAfterExerciseStopsCoverageWhenScenarioWasInterrupted(): void
+    {
+        $scenario = $this->createStub(ScenarioNode::class);
+        $scenario->method('getLine')->willReturn(123);
+
+        $feature = $this->createStub(FeatureNode::class);
+        $feature->method('getFile')->willReturn('/tmp/file');
+
+        $scenarioEvent = $this->createStub(ScenarioTested::class);
+        $scenarioEvent->method('getScenario')->willReturn($scenario);
+        $scenarioEvent->method('getFeature')->willReturn($feature);
+
+        $exerciseEvent = new AfterExerciseAborted();
+
+        $driver = $this->createMock(Driver::class);
+        $driver->expects(self::once())->method('start');
+        $driver->expects(self::once())->method('stop')->willReturn(RawCodeCoverageData::fromXdebugWithPathCoverage([]));
+
+        $codeCoverage = new CodeCoverage($driver, new Filter());
+
+        $reportService = $this->createMock(ReportService::class);
+        $reportService->expects(self::once())->method('generateReport')->with($codeCoverage);
+
+        $subscriber = new EventSubscriber($reportService, $codeCoverage);
+        $subscriber->beforeScenario($scenarioEvent);
+        $subscriber->afterExercise($exerciseEvent);
+    }
+
+    public function testAfterExerciseDoesNotStopCoverageWhenScenarioAlreadyStopped(): void
+    {
+        $scenario = $this->createStub(ScenarioNode::class);
+        $scenario->method('getLine')->willReturn(123);
+
+        $feature = $this->createStub(FeatureNode::class);
+        $feature->method('getFile')->willReturn('/tmp/file');
+
+        $scenarioEvent = $this->createStub(ScenarioTested::class);
+        $scenarioEvent->method('getScenario')->willReturn($scenario);
+        $scenarioEvent->method('getFeature')->willReturn($feature);
+
+        $exerciseEvent = $this->createStub(ExerciseCompleted::class);
+
+        $driver = $this->createMock(Driver::class);
+        $driver->expects(self::once())->method('start');
+        $driver->expects(self::once())->method('stop')->willReturn(RawCodeCoverageData::fromXdebugWithPathCoverage([]));
+
+        $codeCoverage = new CodeCoverage($driver, new Filter());
+
+        $reportService = $this->createMock(ReportService::class);
+        $reportService->expects(self::once())->method('generateReport')->with($codeCoverage);
+
+        $subscriber = new EventSubscriber($reportService, $codeCoverage);
+        $subscriber->beforeScenario($scenarioEvent);
+        $subscriber->afterScenario($scenarioEvent);
+        $subscriber->afterExercise($exerciseEvent);
     }
 
     public function testAfterExerciseWithCoverage(): void

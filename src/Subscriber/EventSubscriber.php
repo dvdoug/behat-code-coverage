@@ -19,6 +19,8 @@ class EventSubscriber implements EventSubscriberInterface
 
     private ReportService $reportService;
 
+    private bool $coverageRunning = false;
+
     public function __construct(ReportService $reportService, ?CodeCoverage $coverage)
     {
         $this->reportService = $reportService;
@@ -46,6 +48,7 @@ class EventSubscriber implements EventSubscriberInterface
         $id = $event->getFeature()->getFile() . ':' . $node->getLine();
 
         $this->coverage->start($id);
+        $this->coverageRunning = true;
     }
 
     public function afterScenario(ScenarioTested $event): void
@@ -55,12 +58,20 @@ class EventSubscriber implements EventSubscriberInterface
         }
 
         $this->coverage->stop();
+        $this->coverageRunning = false;
     }
 
     public function afterExercise(ExerciseCompleted $event): void
     {
         if (!$this->coverage) {
             return;
+        }
+
+        // SIGINT aborts mid-scenario and still dispatches ExerciseCompleted::AFTER,
+        // so ScenarioTested::AFTER / ExampleTested::AFTER never run.
+        if ($this->coverageRunning) {
+            $this->coverage->stop();
+            $this->coverageRunning = false;
         }
 
         $this->reportService->generateReport($this->coverage);

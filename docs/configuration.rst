@@ -132,6 +132,9 @@ Reports
 Behat Code Coverage allows you to generate reports in any/all of the report formats provided by ``php-code-coverage``.
 Reports are configured under the ``reports`` key.
 
+Reports are written when the Behat run finishes. If the run is aborted mid-scenario, for example by SIGINT, coverage
+collected up to that point is still written, including the interrupted scenario.
+
 Text
 ^^^^
 The text report is the easiest way to get started. By default it prints the report results to the screen after each test
