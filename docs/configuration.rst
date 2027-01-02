@@ -8,6 +8,21 @@ you may wish to ensure the settings are aligned between the two tools.
 
 Settings are configured in your project's ``behat.php`` or ``behat.dist.php``.
 
+Coverage collection
+-------------------
+Coverage is collected in separate windows so that each scenario or example keeps its own test id
+(``<feature file>:<scenario line>``) in reports that record which test covered a line.
+
+The same collection also includes suite and feature hooks, which run outside those scenario windows:
+
+* ``@BeforeSuite`` is recorded as ``suite:<suite name>:BeforeSuite``
+* ``@AfterSuite`` is recorded as ``suite:<suite name>:AfterSuite``
+* ``@BeforeFeature`` is recorded as ``<feature file>:BeforeFeature``
+* ``@AfterFeature`` is recorded as ``<feature file>:AfterFeature``
+
+``@BeforeScenario`` / ``@AfterScenario`` and ``@BeforeStep`` / ``@AfterStep`` already run inside the
+scenario or example window, so they keep the scenario test id.
+
 Driver
 ------
 In order to generate code coverage data, you must have a code coverage driver installed - you may use either Xdebug or

@@ -6,10 +6,13 @@ declare(strict_types=1);
 
 namespace DVDoug\Behat\CodeCoverage\Test;
 
+use Behat\Behat\EventDispatcher\Event\FeatureTested;
 use Behat\Behat\EventDispatcher\Event\ScenarioTested;
 use Behat\Gherkin\Node\FeatureNode;
 use Behat\Gherkin\Node\ScenarioNode;
 use Behat\Testwork\EventDispatcher\Event\ExerciseCompleted;
+use Behat\Testwork\EventDispatcher\Event\SuiteTested;
+use Behat\Testwork\Suite\Suite;
 use DVDoug\Behat\CodeCoverage\Service\ReportService;
 use DVDoug\Behat\CodeCoverage\Subscriber\EventSubscriber;
 use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
@@ -54,6 +57,42 @@ class EventSubscriberTest extends TestCase
         $subscriber->afterScenario($event);
     }
 
+    public function testBeforeSuiteWithNoCoverage(): void
+    {
+        $event = $this->createMock(SuiteTested::class);
+        $event->expects(self::never())->method('getSuite');
+
+        $subscriber = new EventSubscriber(new ReportService([]), null);
+        $subscriber->beforeSuite($event);
+    }
+
+    public function testBeforeFeatureWithNoCoverage(): void
+    {
+        $event = $this->createMock(FeatureTested::class);
+        $event->expects(self::never())->method('getFeature');
+
+        $subscriber = new EventSubscriber(new ReportService([]), null);
+        $subscriber->beforeFeature($event);
+    }
+
+    #[DoesNotPerformAssertions]
+    public function testAfterSuiteSetupWithNoCoverage(): void
+    {
+        $event = $this->createStub(SuiteTested::class);
+
+        $subscriber = new EventSubscriber(new ReportService([]), null);
+        $subscriber->afterSuiteSetup($event);
+    }
+
+    #[DoesNotPerformAssertions]
+    public function testAfterFeatureWithNoCoverage(): void
+    {
+        $event = $this->createStub(FeatureTested::class);
+
+        $subscriber = new EventSubscriber(new ReportService([]), null);
+        $subscriber->afterFeature($event);
+    }
+
     public function testAfterExerciseWithNoCoverage(): void
     {
         $event = $this->createStub(ExerciseCompleted::class);
@@ -88,6 +127,48 @@ class EventSubscriberTest extends TestCase
 
         $subscriber = new EventSubscriber(new ReportService([]), $codeCoverage);
         $subscriber->afterScenario($event);
+    }
+
+    public function testSuiteHooksWithCoverage(): void
+    {
+        $suite = $this->createStub(Suite::class);
+        $suite->method('getName')->willReturn('maths');
+
+        $event = $this->createStub(SuiteTested::class);
+        $event->method('getSuite')->willReturn($suite);
+
+        $driver = $this->createMock(Driver::class);
+        $driver->expects(self::exactly(2))->method('start');
+        $driver->method('stop')->willReturn(RawCodeCoverageData::fromXdebugWithPathCoverage([]));
+
+        $codeCoverage = new CodeCoverage($driver, new Filter());
+        $subscriber = new EventSubscriber(new ReportService([]), $codeCoverage);
+
+        $subscriber->beforeSuite($event);
+        $subscriber->afterSuiteSetup($event);
+        $subscriber->beforeSuiteTeardown($event);
+        $subscriber->afterSuite($event);
+    }
+
+    public function testFeatureHooksWithCoverage(): void
+    {
+        $feature = $this->createStub(FeatureNode::class);
+        $feature->method('getFile')->willReturn('/tmp/file');
+
+        $event = $this->createStub(FeatureTested::class);
+        $event->method('getFeature')->willReturn($feature);
+
+        $driver = $this->createMock(Driver::class);
+        $driver->expects(self::exactly(2))->method('start');
+        $driver->method('stop')->willReturn(RawCodeCoverageData::fromXdebugWithPathCoverage([]));
+
+        $codeCoverage = new CodeCoverage($driver, new Filter());
+        $subscriber = new EventSubscriber(new ReportService([]), $codeCoverage);
+
+        $subscriber->beforeFeature($event);
+        $subscriber->afterFeatureSetup($event);
+        $subscriber->beforeFeatureTeardown($event);
+        $subscriber->afterFeature($event);
     }
 
     public function testAfterExerciseWithCoverage(): void
