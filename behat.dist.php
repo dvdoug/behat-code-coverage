@@ -31,6 +31,9 @@ return (new Config())
                 'html' => [
                     'target' => 'build/coverage-behat',
                 ],
+                'jsonl' => [
+                    'target' => 'build/coverage-behat/jsonl',
+                ],
                 'openclover' => [
                     'target' => 'build/coverage-behat/openclover.xml',
                 ],

@@ -130,7 +130,7 @@ By default uncovered files are **included**.
 Reports
 -------
 Behat Code Coverage allows you to generate reports in any/all of the report formats provided by ``php-code-coverage``.
-Reports are configured under the ``reports`` key.
+Reports are configured under the ``reports`` key. The JSONL format is available from php-code-coverage 14.4.
 
 Text
 ^^^^
@@ -347,6 +347,40 @@ You can generate ".cov" reports by setting the ``serialized`` key.
   but a ``.cov`` file extension is customary.
 * ``includeGitInformation`` is applied when php-code-coverage 14 is installed. The php-code-coverage 12 PHP report
   has no equivalent setting.
+
+JSONL
+^^^^^
+The JSONL report is intended for tooling that works on source code. It writes a directory containing
+``meta.json``, ``coverage.jsonl`` and ``tests.jsonl``. It is configured by setting the ``jsonl`` key.
+The default values are outlined below:
+
+.. code:: php
+
+    use Behat\Config\Config;
+    use Behat\Config\Extension;
+    use Behat\Config\Profile;
+    use Behat\Config\Suite;
+    use DVDoug\Behat\CodeCoverage\Extension as CodeCoverageExtension;
+
+    return (new Config())
+        ->withProfile((new Profile('default'))
+            ->withExtension(new Extension(CodeCoverageExtension::class, [
+                'reports' => [
+                    'jsonl' => [
+                        'target' => '<directory>',  // no default value, you must specify
+                        'gapsOnly' => false,
+                    ],
+                ],
+            ])));
+
+* The mandatory ``target`` key specifies the target directory to use for the report.
+* If ``gapsOnly`` is ``true``, ``coverage.jsonl`` lists only what is not covered.
+
+  .. note::
+    The JSONL report is generated when php-code-coverage 14.4 or later is installed. ``gapsOnly`` is
+    applied from php-code-coverage 14.6. On earlier supported versions the ``jsonl`` key is accepted
+    and no JSONL report is written; on 14.4 and 14.5 the full JSONL report is written and
+    ``gapsOnly`` is ignored.
 
 PHPUnit XML
 ^^^^^^^^^^^

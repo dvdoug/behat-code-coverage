@@ -3,6 +3,7 @@
 ## [Unreleased] - 2026-xx-xx
 ### Added
 - Added `includeSource` option to XML report configuration
+- Added `jsonl` report option, including `gapsOnly`. The report is generated when php-code-coverage 14.4 or later is installed; `gapsOnly` is applied from php-code-coverage 14.6
 
 ### Fixed
 - `includeUncoveredFiles` is now a boolean setting, so values such as the string `"false"` are rejected instead of being treated as true

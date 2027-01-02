@@ -66,53 +66,74 @@ class ExtensionTest extends TestCase
 
     public function testXMLIncludeSourceDefaultsToTrueAndRequiresBoolean(): void
     {
-        $tree = (new ConfigurationTree())->getConfigTree(
-            [
-                'code_coverage' => new Extension(),
-            ]
-        );
+        $tree = $this->extensionConfigTree();
         $processor = new Processor();
 
         $config = $processor->process($tree, [
             [
-                'code_coverage' => [
-                    'reports' => [
-                        'xml' => [
-                            'target' => 'coverage-xml',
-                        ],
+                'reports' => [
+                    'xml' => [
+                        'target' => 'coverage-xml',
                     ],
                 ],
             ],
         ]);
-        self::assertTrue($config['code_coverage']['reports']['xml']['includeSource']);
+        self::assertTrue($config['reports']['xml']['includeSource']);
 
         $config = $processor->process($tree, [
             [
-                'code_coverage' => [
-                    'reports' => [
-                        'xml' => [
-                            'target' => 'coverage-xml',
-                            'includeSource' => false,
-                        ],
+                'reports' => [
+                    'xml' => [
+                        'target' => 'coverage-xml',
+                        'includeSource' => false,
                     ],
                 ],
             ],
         ]);
-        self::assertFalse($config['code_coverage']['reports']['xml']['includeSource']);
+        self::assertFalse($config['reports']['xml']['includeSource']);
 
         $this->expectException(InvalidConfigurationException::class);
         $processor->process($tree, [
             [
-                'code_coverage' => [
-                    'reports' => [
-                        'xml' => [
-                            'target' => 'coverage-xml',
-                            'includeSource' => 'false',
-                        ],
+                'reports' => [
+                    'xml' => [
+                        'target' => 'coverage-xml',
+                        'includeSource' => 'false',
                     ],
                 ],
             ],
         ]);
+    }
+
+    public function testJsonlConfigParses(): void
+    {
+        $tree = $this->extensionConfigTree();
+
+        $config = (new Processor())->process($tree, [
+            [
+                'reports' => [
+                    'jsonl' => [
+                        'target' => 'build/coverage-jsonl',
+                        'gapsOnly' => true,
+                    ],
+                ],
+            ],
+        ]);
+
+        self::assertSame('build/coverage-jsonl', $config['reports']['jsonl']['target']);
+        self::assertTrue($config['reports']['jsonl']['gapsOnly']);
+
+        $defaults = (new Processor())->process($tree, [
+            [
+                'reports' => [
+                    'jsonl' => [
+                        'target' => 'build/coverage-jsonl',
+                    ],
+                ],
+            ],
+        ]);
+
+        self::assertFalse($defaults['reports']['jsonl']['gapsOnly']);
     }
 
     public function testCoberturaNameRemainsAccepted(): void

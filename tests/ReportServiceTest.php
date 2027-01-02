@@ -8,6 +8,7 @@ namespace DVDoug\Behat\CodeCoverage\Test;
 
 use DVDoug\Behat\CodeCoverage\Service\ReportService;
 use PHPUnit\Framework\TestCase;
+use ReflectionMethod;
 use SebastianBergmann\CodeCoverage\CodeCoverage;
 use SebastianBergmann\CodeCoverage\Driver\Driver;
 use SebastianBergmann\CodeCoverage\Driver\Granularity;
@@ -17,17 +18,22 @@ use SebastianBergmann\CodeCoverage\Driver\XdebugNotEnabledException;
 use SebastianBergmann\CodeCoverage\Filter;
 use SebastianBergmann\CodeCoverage\NoCodeCoverageDriverAvailableException;
 use SebastianBergmann\CodeCoverage\NoSupportedDriverAvailableException;
+use SebastianBergmann\CodeCoverage\Report\Facade;
 use Symfony\Component\Filesystem\Filesystem;
 
+use function class_exists;
 use function file_get_contents;
 use function file_put_contents;
 use function glob;
+use function json_decode;
 use function method_exists;
 use function ob_get_clean;
 use function ob_start;
 use function str_contains;
 use function sys_get_temp_dir;
 use function uniqid;
+
+use const JSON_THROW_ON_ERROR;
 
 class ReportServiceTest extends TestCase
 {
@@ -349,6 +355,72 @@ class ReportServiceTest extends TestCase
         $filesystem->remove($sourceFile);
     }
 
+    public function testCanGenerateJsonlReport(): void
+    {
+        $filesystem = new Filesystem();
+        $reportDirectory = sys_get_temp_dir() . '/report-jsonl';
+        $filesystem->remove($reportDirectory);
+
+        $driver = $this->createStub(Driver::class);
+        $coverage = new CodeCoverage($driver, new Filter());
+
+        $reportService = new ReportService(
+            [
+                'jsonl' => [
+                    'target' => $reportDirectory,
+                    'gapsOnly' => false,
+                ],
+            ]
+        );
+
+        $reportService->generateReport($coverage);
+
+        if ($this->jsonlReportIsSupported()) {
+            self::assertFileExists($reportDirectory . '/meta.json');
+            self::assertFileExists($reportDirectory . '/coverage.jsonl');
+            self::assertFileExists($reportDirectory . '/tests.jsonl');
+        } else {
+            self::assertDirectoryDoesNotExist($reportDirectory);
+        }
+
+        $filesystem->remove($reportDirectory);
+    }
+
+    public function testCanGenerateJsonlReportWithGapsOnly(): void
+    {
+        $filesystem = new Filesystem();
+        $reportDirectory = sys_get_temp_dir() . '/report-jsonl-gaps';
+        $filesystem->remove($reportDirectory);
+
+        $driver = $this->createStub(Driver::class);
+        $coverage = new CodeCoverage($driver, new Filter());
+
+        $reportService = new ReportService(
+            [
+                'jsonl' => [
+                    'target' => $reportDirectory,
+                    'gapsOnly' => true,
+                ],
+            ]
+        );
+
+        $reportService->generateReport($coverage);
+
+        if ($this->jsonlReportIsSupported()) {
+            self::assertFileExists($reportDirectory . '/meta.json');
+            $meta = json_decode(file_get_contents($reportDirectory . '/meta.json'), true, 512, JSON_THROW_ON_ERROR);
+            if ($this->jsonlGapsOnlyIsSupported()) {
+                self::assertTrue($meta['gapsOnly']);
+            } else {
+                self::assertArrayNotHasKey('gapsOnly', $meta);
+            }
+        } else {
+            self::assertDirectoryDoesNotExist($reportDirectory);
+        }
+
+        $filesystem->remove($reportDirectory);
+    }
+
     public function testCanGenerateCoberturaReport(): void
     {
         $filesystem = new Filesystem();
@@ -424,5 +496,16 @@ class ReportServiceTest extends TestCase
         }
 
         return false;
+    }
+
+    private function jsonlReportIsSupported(): bool
+    {
+        return class_exists(Facade::class) && method_exists(Facade::class, 'renderJsonl');
+    }
+
+    private function jsonlGapsOnlyIsSupported(): bool
+    {
+        return $this->jsonlReportIsSupported()
+            && (new ReflectionMethod(Facade::class, 'renderJsonl'))->getNumberOfParameters() > 1;
     }
 }
