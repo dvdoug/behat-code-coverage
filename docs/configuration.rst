@@ -347,6 +347,8 @@ You can generate ".cov" reports by setting the ``serialized`` key.
   but a ``.cov`` file extension is customary.
 * ``includeGitInformation`` is applied when php-code-coverage 14 is installed. The php-code-coverage 12 PHP report
   has no equivalent setting.
+* Each scenario is stored as a test. Passed scenarios are recorded with status ``success``, failed, pending and
+  undefined scenarios with ``failure``, and skipped scenarios with ``unknown``.
 
 PHPUnit XML
 ^^^^^^^^^^^
@@ -374,6 +376,8 @@ You can generate PHPUnit XML reports by setting the ``xml`` key.
 * The mandatory ``target`` key specifies the target directory to use for the report.
 * ``includeSource`` controls whether the source code of covered files is written into the report. It defaults to
   ``true``. Setting it to ``false`` omits the ``<source>`` element and reduces the size of the generated XML files.
+* Each scenario is stored as a test. Passed scenarios are recorded with status ``success``, failed, pending and
+  undefined scenarios with ``failure``, and skipped scenarios with ``unknown``.
 
 .. _phpcov: https://github.com/sebastianbergmann/phpcov
 
