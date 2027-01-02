@@ -114,7 +114,7 @@ Reports are configured under the ``reports`` key.
 
 Text
 ^^^^
-The text report is the easiest way to get started, it simply outputs the report results to the screen after each test
+The text report is the easiest way to get started. By default it prints the report results to the screen after each test
 run. It is configured by setting the ``text`` key. The default values are outlined below:
 
 .. code:: php
@@ -140,6 +140,8 @@ run. It is configured by setting the ``text`` key. The default values are outlin
                 ],
             ])));
 
+* ``target`` defaults to ``null``, which prints the report to the screen. When a file path is given, the report is
+  written to that file. The report is still printed to the screen as well.
 * If ``showColors`` is ``true``, the results will be output in a colour-coded format, red for low coverage, amber/yellow
   for a medium amount of coverage and green for high coverage. If desired, the thresholds for each colour can be
   configured via ``lowUpperBound`` and ``highLowerBound``.
