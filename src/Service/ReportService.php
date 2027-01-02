@@ -21,11 +21,13 @@ use SebastianBergmann\CodeCoverage\Report\Text;
 use SebastianBergmann\CodeCoverage\Report\Thresholds;
 use SebastianBergmann\CodeCoverage\Report\Xml\Facade as XmlFacade;
 use SebastianBergmann\CodeCoverage\Serialization\Serializer;
+use ReflectionMethod;
 use RuntimeException;
 
 use function dirname;
 use function file_put_contents;
 use function is_dir;
+use function method_exists;
 use function mkdir;
 use function sprintf;
 use function str_contains;
@@ -119,8 +121,26 @@ class ReportService
                 case 'cobertura':
                     $facade->renderCobertura($config['target']);
                     break;
+                case 'jsonl':
+                    $this->generateJsonlReport($facade, $config);
+                    break;
             }
         }
+    }
+
+    private function generateJsonlReport(Facade $facade, array $config): void
+    {
+        if (!method_exists($facade, 'renderJsonl')) {
+            return;
+        }
+
+        if ((new ReflectionMethod($facade, 'renderJsonl'))->getNumberOfParameters() > 1) {
+            $facade->renderJsonl($config['target'], $config['gapsOnly'] ?? false);
+
+            return;
+        }
+
+        $facade->renderJsonl($config['target']);
     }
 
     private function generateReportPreV14(CodeCoverage $coverage): void
@@ -195,6 +215,9 @@ class ReportService
                 case 'cobertura':
                     $report = new Cobertura();
                     $report->process($coverage, $config['target']);
+                    break;
+                case 'jsonl':
+                    // php-code-coverage 12 has no JSONL report
                     break;
             }
         }
