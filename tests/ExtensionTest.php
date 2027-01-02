@@ -172,6 +172,61 @@ class ExtensionTest extends TestCase
         self::assertInstanceOf(CodeCoverage::class, $coverage);
     }
 
+    public function testWarnsWhenRerunWouldOverwriteCoverageReports(): void
+    {
+        try {
+            $selector = new Selector();
+            $selector->forLineCoverage(new Filter());
+        } catch (NoSupportedDriverAvailableException|NoCodeCoverageDriverAvailableException|XdebugNotEnabledException|XdebugNotAvailableException $e) {
+            $this->markTestSkipped('Requires code coverage enabled');
+        }
+
+        $input = $this->createStub(InputInterface::class);
+        $input->method('hasParameterOption')->willReturnCallback(
+            static fn (string|array $values): bool => $values === ['--rerun', '--rerun-only']
+        );
+
+        $output = $this->createMock(OutputInterface::class);
+        $output->expects(self::once())->method('writeln')->with(self::stringContains('--rerun'));
+
+        $container = $this->coverageContainer($input, $output);
+        $container->setDefinition(Extension::class, new Definition(Extension::class));
+        $container->setDefinition(EventSubscriber::class, new Definition(EventSubscriber::class));
+        $container->getDefinition(EventSubscriber::class)->setArgument(0, ReportService::class);
+        $this->configureCoverageParameters($container, false, true, true);
+
+        $extension = new Extension();
+        $extension->process($container);
+    }
+
+    public function testDoesNotWarnAboutRerunWhenCoverageIsSkipped(): void
+    {
+        $input = $this->createStub(InputInterface::class);
+        $input->method('hasParameterOption')->willReturnCallback(
+            static function (string|array $values): bool {
+                if ($values === '--no-coverage') {
+                    return true;
+                }
+
+                return $values === ['--rerun', '--rerun-only'];
+            }
+        );
+
+        $output = $this->createMock(OutputInterface::class);
+        $output->expects(self::never())->method('writeln');
+
+        $container = $this->coverageContainer($input, $output);
+        $container->setDefinition(Extension::class, new Definition(Extension::class));
+        $eventSubscriber = new Definition(EventSubscriber::class);
+        $eventSubscriber->setArgument(0, ReportService::class);
+        $eventSubscriber->setPublic(true);
+        $container->setDefinition(EventSubscriber::class, $eventSubscriber);
+        $this->configureCoverageParameters($container, false, false, false);
+
+        $extension = new Extension();
+        $extension->process($container);
+    }
+
     public function testContainerBuildsWithCoverageSkipped(): void
     {
         $input = $this->createStub(InputInterface::class);

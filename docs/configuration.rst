@@ -112,6 +112,17 @@ Reports
 Behat Code Coverage allows you to generate reports in any/all of the report formats provided by ``php-code-coverage``.
 Reports are configured under the ``reports`` key.
 
+Each Behat invocation is a separate exercise. Reports are written when that exercise completes, using only the
+scenarios that ran in that process. Behat's ``--rerun`` and ``--rerun-only`` options start a new process. When a
+failure cache from the previous run exists, Behat executes only the previously failed scenarios, and the extension
+writes a fresh report for that subset. Those files overwrite the reports from the earlier full run.
+
+The extension does not merge coverage across these processes. To keep a combined report, configure a ``serialized``
+report, copy the ``.cov`` file after the first run, then merge the first-run and rerun ``.cov`` files with
+`phpcov merge`_. Use a phpcov release that matches the installed ``php-code-coverage`` series: phpcov 11 for
+php-code-coverage 12, and phpcov 13 for php-code-coverage 14. When ``--rerun`` is used and no failure cache exists,
+Behat runs the whole suite, so the report from that invocation is a full-run report.
+
 Text
 ^^^^
 The text report is the easiest way to get started, it simply outputs the report results to the screen after each test
@@ -351,6 +362,7 @@ You can generate PHPUnit XML reports by setting the ``xml`` key.
 * The mandatory ``target`` key specifies the target directory to use for the report.
 
 .. _phpcov: https://github.com/sebastianbergmann/phpcov
+.. _phpcov merge: https://github.com/sebastianbergmann/phpcov
 
 Branch and path coverage
 ------------------------

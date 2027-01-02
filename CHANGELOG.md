@@ -6,6 +6,7 @@
 - Honour the Crap4j `threshold` option and generate `serialized` reports when php-code-coverage 12 is installed
 
 ### Changed
+- Warn when Behat `--rerun` or `--rerun-only` is used, because coverage reports cover only that exercise and overwrite the previous run
 - Cobertura reports do not support a project `name`; the unused option is no longer documented
 
 ## [5.5.0] - 2026-06-28
