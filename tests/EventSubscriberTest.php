@@ -15,14 +15,12 @@ use DVDoug\Behat\CodeCoverage\Subscriber\EventSubscriber;
 use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use SebastianBergmann\CodeCoverage\CodeCoverage;
-use SebastianBergmann\CodeCoverage\Data\RawCodeCoverageData as RawCodeCoverageDataV10;
+use SebastianBergmann\CodeCoverage\Data\RawCodeCoverageData;
 use SebastianBergmann\CodeCoverage\Driver\Driver;
 use SebastianBergmann\CodeCoverage\Filter;
-use SebastianBergmann\CodeCoverage\RawCodeCoverageData as RawCodeCoverageDataV9;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 
 use function array_keys;
-use function class_exists;
 
 class EventSubscriberTest extends TestCase
 {
@@ -81,11 +79,7 @@ class EventSubscriberTest extends TestCase
 
         $driver = $this->createMock(Driver::class);
         $driver->expects(self::once())->method('start');
-        if (class_exists(RawCodeCoverageDataV9::class)) {
-            $driver->method('stop')->willReturn(RawCodeCoverageDataV9::fromXdebugWithPathCoverage([]));
-        } else {
-            $driver->method('stop')->willReturn(RawCodeCoverageDataV10::fromXdebugWithPathCoverage([]));
-        }
+        $driver->method('stop')->willReturn(RawCodeCoverageData::fromXdebugWithPathCoverage([]));
 
         $codeCoverage = new CodeCoverage($driver, new Filter());
 
