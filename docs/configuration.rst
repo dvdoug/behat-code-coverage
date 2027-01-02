@@ -422,3 +422,17 @@ makes use of a cache to ameliorate this.
 
 The default ``cache`` directory is ``sys_get_temp_dir() . '/behat-code-coverage-cache'``. You may wish to relocate this
 this to be inside your project workspace.
+
+Set ``cache`` to ``false`` (or ``null``) to disable the static analysis cache. php-code-coverage leaves the cache off
+until a directory is configured; this option is how the extension turns it off again.
+
+To analyse the configured source files and populate the cache without running scenarios, use the
+``--warm-coverage-cache`` command-line option:
+
+.. code::
+
+    vendor/bin/behat --warm-coverage-cache
+
+Warming requires a coverage driver and an enabled cache. When php-code-coverage 14.6 or later is installed, warming
+uses the same executable-lines classifier as a coverage run, including bytecode analysis when that classifier is
+selected. Earlier supported php-code-coverage versions warm the syntax analysis cache.

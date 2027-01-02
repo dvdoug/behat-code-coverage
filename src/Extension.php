@@ -11,6 +11,7 @@ use Behat\Testwork\Cli\ServiceContainer\CliExtension;
 use Behat\Testwork\EventDispatcher\ServiceContainer\EventDispatcherExtension;
 use Behat\Testwork\ServiceContainer\Extension as ExtensionInterface;
 use Behat\Testwork\ServiceContainer\ExtensionManager;
+use DVDoug\Behat\CodeCoverage\Controller\Cli\CodeCoverageController;
 use DVDoug\Behat\CodeCoverage\Subscriber\EventSubscriber;
 use SebastianBergmann\CodeCoverage\CodeCoverage;
 use SebastianBergmann\CodeCoverage\Driver\Selector;
@@ -20,6 +21,7 @@ use SebastianBergmann\CodeCoverage\Filter;
 use SebastianBergmann\CodeCoverage\NoCodeCoverageDriverAvailableException;
 use SebastianBergmann\CodeCoverage\NoCodeCoverageDriverWithPathCoverageSupportAvailableException;
 use SebastianBergmann\CodeCoverage\NoSupportedDriverAvailableException;
+use SebastianBergmann\CodeCoverage\StaticAnalysis\CacheWarmer;
 use SebastianBergmann\FileIterator\Facade as FileIteratorFacade;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
 use Symfony\Component\Config\FileLocator;
@@ -30,6 +32,8 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
 use Symfony\Component\DependencyInjection\Reference;
 
+use function is_string;
+use function method_exists;
 use function sprintf;
 use function sys_get_temp_dir;
 use function realpath;
@@ -48,6 +52,10 @@ class Extension implements ExtensionInterface
         $loader = new PhpFileLoader($container, new FileLocator(__DIR__ . '/../config'));
         $loader->load('services.php');
 
+        $container->getDefinition(CodeCoverageController::class)
+            ->clearTag(CliExtension::CONTROLLER_TAG)
+            ->addTag(CliExtension::CONTROLLER_TAG, ['priority' => 50]);
+
         $container->setParameter('behat.code_coverage.config.filter', $config['filter']);
         $container->setParameter('behat.code_coverage.config.branchAndPathCoverage', $config['branchAndPathCoverage']);
         $container->setParameter('behat.code_coverage.config.reports', $config['reports'] ?? []);
@@ -58,8 +66,12 @@ class Extension implements ExtensionInterface
     {
         $builder
             ->children()
-                ->scalarNode('cache')
+                ->variableNode('cache')
                     ->defaultValue(sys_get_temp_dir() . '/behat-code-coverage-cache')
+                    ->validate()
+                        ->ifTrue(static fn ($value): bool => $value !== false && $value !== null && (!is_string($value) || $value === ''))
+                        ->thenInvalid('The cache option must be a non-empty directory path, false, or null.')
+                    ->end()
                 ->end()
                 ->booleanNode('branchAndPathCoverage')
                   ->defaultNull() // use null to mean auto
@@ -224,7 +236,7 @@ class Extension implements ExtensionInterface
 
         $filterConfig = $container->getParameter('behat.code_coverage.config.filter');
         $branchPathConfig = $container->getParameter('behat.code_coverage.config.branchAndPathCoverage');
-        $cacheDir = $container->getParameter('behat.code_coverage.config.cache');
+        $cacheDir = $this->cacheDirectoryFromConfig($container->getParameter('behat.code_coverage.config.cache'));
 
         $canCollectCodeCoverage = !$input->hasParameterOption('--no-coverage');
         if ($canCollectCodeCoverage) {
@@ -243,10 +255,13 @@ class Extension implements ExtensionInterface
 
         if (!$canCollectCodeCoverage) {
             $container->getDefinition(EventSubscriber::class)->setArgument('$coverage', null);
+            $container->getDefinition(CodeCoverageController::class)->addMethodCall('setCoverage', [null]);
+        } else {
+            $container->getDefinition(CodeCoverageController::class)->addMethodCall('setCoverage', [new Reference(CodeCoverage::class)]);
         }
     }
 
-    public function initCodeCoverage(Filter $filter, array $filterConfig, ?bool $branchPathConfig, string $cacheDir, OutputInterface $output): CodeCoverage
+    public function initCodeCoverage(Filter $filter, array $filterConfig, ?bool $branchPathConfig, ?string $cacheDir, OutputInterface $output): CodeCoverage
     {
         $files = [];
 
@@ -288,7 +303,11 @@ class Extension implements ExtensionInterface
         }
 
         $codeCoverage = new CodeCoverage($driver, $filter);
-        $codeCoverage->cacheStaticAnalysis($cacheDir);
+        if ($cacheDir !== null) {
+            $codeCoverage->cacheStaticAnalysis($cacheDir);
+        } else {
+            $codeCoverage->doNotCacheStaticAnalysis();
+        }
 
         if ($filterConfig['includeUncoveredFiles']) {
             $codeCoverage->includeUncoveredFiles();
@@ -297,5 +316,34 @@ class Extension implements ExtensionInterface
         }
 
         return $codeCoverage;
+    }
+
+    /**
+     * @return array{cacheHits: int, cacheMisses: int}
+     */
+    public function warmStaticAnalysisCache(CodeCoverage $codeCoverage): array
+    {
+        // CodeCoverage::warmCache() was added in php-code-coverage 14.6 and selects the
+        // same executable-lines classifier as the coverage run, including the optional
+        // bytecode classifier. Earlier supported versions only provide CacheWarmer.
+        if (method_exists($codeCoverage, 'warmCache')) {
+            return $codeCoverage->warmCache();
+        }
+
+        return (new CacheWarmer())->warmCache(
+            $codeCoverage->cacheDirectory(),
+            true,
+            false,
+            $codeCoverage->filter(),
+        );
+    }
+
+    private function cacheDirectoryFromConfig(mixed $cache): ?string
+    {
+        if (!is_string($cache) || $cache === '') {
+            return null;
+        }
+
+        return $cache;
     }
 }

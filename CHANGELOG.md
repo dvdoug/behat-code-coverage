@@ -2,6 +2,8 @@
 
 ## [Unreleased] - 2026-xx-xx
 ### Added
+- Allow the static analysis cache to be disabled by setting `cache` to `false` or `null`
+- Add a `--warm-coverage-cache` CLI option to populate the static analysis cache without running scenarios
 - Added `includeSource` option to XML report configuration
 
 ### Fixed

@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace DVDoug\Behat\CodeCoverage\Test;
 
+use DVDoug\Behat\CodeCoverage\Controller\Cli\CodeCoverageController;
 use DVDoug\Behat\CodeCoverage\Extension;
 use DVDoug\Behat\CodeCoverage\Service\ReportService;
 use DVDoug\Behat\CodeCoverage\Subscriber\EventSubscriber;
@@ -28,9 +29,13 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Component\DependencyInjection\Reference;
 
+use function dirname;
 use function sys_get_temp_dir;
 use function class_exists;
+use function realpath;
+use function uniqid;
 
 class ExtensionTest extends TestCase
 {
@@ -64,51 +69,68 @@ class ExtensionTest extends TestCase
         ]);
     }
 
-    public function testXMLIncludeSourceDefaultsToTrueAndRequiresBoolean(): void
+    public function testCacheCanBeDisabled(): void
     {
-        $tree = (new ConfigurationTree())->getConfigTree(
-            [
-                'code_coverage' => new Extension(),
-            ]
-        );
+        $tree = $this->extensionConfigTree();
         $processor = new Processor();
 
-        $config = $processor->process($tree, [
+        $disabled = $processor->process($tree, [
             [
-                'code_coverage' => [
-                    'reports' => [
-                        'xml' => [
-                            'target' => 'coverage-xml',
-                        ],
-                    ],
-                ],
+                'cache' => false,
             ],
         ]);
-        self::assertTrue($config['code_coverage']['reports']['xml']['includeSource']);
+        self::assertFalse($disabled['cache']);
 
-        $config = $processor->process($tree, [
+        $directory = $processor->process($tree, [
             [
-                'code_coverage' => [
-                    'reports' => [
-                        'xml' => [
-                            'target' => 'coverage-xml',
-                            'includeSource' => false,
-                        ],
-                    ],
-                ],
+                'cache' => '/tmp/custom-cache',
             ],
         ]);
-        self::assertFalse($config['code_coverage']['reports']['xml']['includeSource']);
+        self::assertSame('/tmp/custom-cache', $directory['cache']);
 
         $this->expectException(InvalidConfigurationException::class);
         $processor->process($tree, [
             [
-                'code_coverage' => [
-                    'reports' => [
-                        'xml' => [
-                            'target' => 'coverage-xml',
-                            'includeSource' => 'false',
-                        ],
+                'cache' => '',
+            ],
+        ]);
+    }
+
+    public function testXMLIncludeSourceDefaultsToTrueAndRequiresBoolean(): void
+    {
+        $tree = $this->extensionConfigTree();
+        $processor = new Processor();
+
+        $config = $processor->process($tree, [
+            [
+                'reports' => [
+                    'xml' => [
+                        'target' => 'coverage-xml',
+                    ],
+                ],
+            ],
+        ]);
+        self::assertTrue($config['reports']['xml']['includeSource']);
+
+        $config = $processor->process($tree, [
+            [
+                'reports' => [
+                    'xml' => [
+                        'target' => 'coverage-xml',
+                        'includeSource' => false,
+                    ],
+                ],
+            ],
+        ]);
+        self::assertFalse($config['reports']['xml']['includeSource']);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $processor->process($tree, [
+            [
+                'reports' => [
+                    'xml' => [
+                        'target' => 'coverage-xml',
+                        'includeSource' => 'false',
                     ],
                 ],
             ],
@@ -164,6 +186,68 @@ class ExtensionTest extends TestCase
         $coverage = $container->get(CodeCoverage::class);
 
         self::assertInstanceOf(CodeCoverage::class, $coverage);
+        self::assertTrue($coverage->cachesStaticAnalysis());
+    }
+
+    public function testContainerBuildsWithCacheDisabled(): void
+    {
+        try {
+            $selector = new Selector();
+            $selector->forLineCoverage(new Filter());
+        } catch (NoSupportedDriverAvailableException|NoCodeCoverageDriverAvailableException|XdebugNotEnabledException|XdebugNotAvailableException $e) {
+            $this->markTestSkipped('Requires code coverage enabled');
+        }
+
+        $container = $this->coverageContainer();
+        $container->setDefinition(EventSubscriber::class, new Definition(EventSubscriber::class));
+        $container->getDefinition(EventSubscriber::class)->setArgument(0, ReportService::class);
+        $this->configureCoverageParameters($container, false, true, true);
+        $container->setParameter('behat.code_coverage.config.cache', false);
+
+        $extension = new Extension();
+        $extension->process($container);
+
+        $coverage = $container->get(CodeCoverage::class);
+
+        self::assertInstanceOf(CodeCoverage::class, $coverage);
+        self::assertFalse($coverage->cachesStaticAnalysis());
+    }
+
+    public function testWarmStaticAnalysisCachePopulatesCache(): void
+    {
+        try {
+            $selector = new Selector();
+            $selector->forLineCoverage(new Filter());
+        } catch (NoSupportedDriverAvailableException|NoCodeCoverageDriverAvailableException|XdebugNotEnabledException|XdebugNotAvailableException $e) {
+            $this->markTestSkipped('Requires code coverage enabled');
+        }
+
+        $cacheDir = sys_get_temp_dir() . '/behat-code-coverage-extension-warm-' . uniqid();
+        $filterConfig = [
+            'include' => [
+                'directories' => [],
+                'files' => [
+                    realpath(dirname(__DIR__) . '/src/Extension.php'),
+                ],
+            ],
+            'exclude' => [
+                'directories' => [],
+                'files' => [],
+            ],
+            'includeUncoveredFiles' => true,
+            'processUncoveredFiles' => false,
+        ];
+
+        $extension = new Extension();
+        $coverage = $extension->initCodeCoverage(new Filter(), $filterConfig, false, $cacheDir, $this->createStub(OutputInterface::class));
+
+        $first = $extension->warmStaticAnalysisCache($coverage);
+        $second = $extension->warmStaticAnalysisCache($coverage);
+
+        self::assertSame(0, $first['cacheHits']);
+        self::assertGreaterThan(0, $first['cacheMisses']);
+        self::assertGreaterThan(0, $second['cacheHits']);
+        self::assertSame(0, $second['cacheMisses']);
     }
 
     public function testContainerBuildsExcludingCoveredFiles(): void
@@ -252,6 +336,10 @@ class ExtensionTest extends TestCase
         $container->set('cli.output', $output ?? $this->createStub(OutputInterface::class));
         $container->setDefinition(Filter::class, new Definition(Filter::class));
         $container->setDefinition(CodeCoverage::class, new Definition(CodeCoverage::class));
+        $container->setDefinition(Extension::class, new Definition(Extension::class));
+        $controller = new Definition(CodeCoverageController::class);
+        $controller->setArgument('$extension', new Reference(Extension::class));
+        $container->setDefinition(CodeCoverageController::class, $controller);
 
         return $container;
     }
