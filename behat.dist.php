@@ -43,6 +43,7 @@ return (new Config())
                 ],
                 'xml' => [
                     'target' => 'build/coverage-behat',
+                    'includeSource' => true,
                 ],
             ],
         ]))
