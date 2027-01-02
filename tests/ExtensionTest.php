@@ -29,6 +29,7 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
+use stdClass;
 
 use function dirname;
 use function sys_get_temp_dir;
@@ -183,6 +184,51 @@ class ExtensionTest extends TestCase
         $eventSubscriber->setArgument(0, ReportService::class);
         $eventSubscriber->setPublic(true);
         $container->setDefinition(EventSubscriber::class, $eventSubscriber);
+        $this->configureCoverageParameters($container, false, false, false);
+
+        $extension = new Extension();
+        $extension->process($container);
+
+        $container->compile();
+
+        self::assertNull($container->getDefinition(EventSubscriber::class)->getArgument(1));
+    }
+
+    public function testContainerBuildsWithCoverageSkippedOnDryRun(): void
+    {
+        $input = $this->createStub(InputInterface::class);
+        $input->method('hasParameterOption')->willReturnMap([
+            ['--no-coverage', false],
+            ['--dry-run', true],
+        ]);
+
+        $container = $this->coverageContainer($input);
+        $container->setDefinition(Extension::class, new Definition(Extension::class));
+        $eventSubscriber = new Definition(EventSubscriber::class);
+        $eventSubscriber->setArgument(0, ReportService::class);
+        $eventSubscriber->setPublic(true);
+        $container->setDefinition(EventSubscriber::class, $eventSubscriber);
+        $this->configureCoverageParameters($container, false, false, false);
+
+        $extension = new Extension();
+        $extension->process($container);
+
+        $container->compile();
+
+        self::assertNull($container->getDefinition(EventSubscriber::class)->getArgument(1));
+    }
+
+    public function testContainerBuildsWithCoverageSkippedWhenTesterSkipEnabled(): void
+    {
+        $container = $this->coverageContainer();
+        $container->setDefinition(Extension::class, new Definition(Extension::class));
+        $eventSubscriber = new Definition(EventSubscriber::class);
+        $eventSubscriber->setArgument(0, ReportService::class);
+        $eventSubscriber->setPublic(true);
+        $container->setDefinition(EventSubscriber::class, $eventSubscriber);
+        $exerciseController = new Definition(stdClass::class);
+        $exerciseController->setArguments([null, null, null, null, true]);
+        $container->setDefinition('cli.controller.exercise', $exerciseController);
         $this->configureCoverageParameters($container, false, false, false);
 
         $extension = new Extension();

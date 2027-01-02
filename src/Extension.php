@@ -225,7 +225,7 @@ class Extension implements ExtensionInterface
         $branchPathConfig = $container->getParameter('behat.code_coverage.config.branchAndPathCoverage');
         $cacheDir = $container->getParameter('behat.code_coverage.config.cache');
 
-        $canCollectCodeCoverage = !$input->hasParameterOption('--no-coverage');
+        $canCollectCodeCoverage = !$input->hasParameterOption('--no-coverage') && !$this->isDryRun($container, $input);
         if ($canCollectCodeCoverage) {
             try {
                 $this->initCodeCoverage(new Filter(), $filterConfig, $branchPathConfig, $cacheDir, $output);
@@ -243,6 +243,31 @@ class Extension implements ExtensionInterface
         if (!$canCollectCodeCoverage) {
             $container->getDefinition(EventSubscriber::class)->setArgument('$coverage', null);
         }
+    }
+
+    /**
+     * Behat still fires scenario events on --dry-run / testers.skip, but skips step execution.
+     * Collecting coverage in that mode would write an empty report over any previous one.
+     *
+     * Detect --dry-run from raw CLI parameters: Extension::process() runs while the container
+     * is compiled, before the command InputDefinition is bound, so InputInterface::getOption()
+     * is not reliable. testers.skip is the config equivalent of --dry-run and is stored as the
+     * fifth constructor argument of Behat's exercise controller on every supported Behat version.
+     */
+    private function isDryRun(ContainerBuilder $container, InputInterface $input): bool
+    {
+        if ($input->hasParameterOption('--dry-run')) {
+            return true;
+        }
+
+        $exerciseControllerId = CliExtension::CONTROLLER_TAG . '.exercise';
+        if (!$container->hasDefinition($exerciseControllerId)) {
+            return false;
+        }
+
+        $arguments = $container->getDefinition($exerciseControllerId)->getArguments();
+
+        return (bool) ($arguments[4] ?? false);
     }
 
     public function initCodeCoverage(Filter $filter, array $filterConfig, ?bool $branchPathConfig, string $cacheDir, OutputInterface $output): CodeCoverage
