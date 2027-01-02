@@ -208,6 +208,7 @@ class Extension implements ExtensionInterface
                         ->arrayNode('xml')
                             ->children()
                                 ->scalarNode('target')->isRequired()->cannotBeEmpty()->end()
+                                ->booleanNode('includeSource')->defaultTrue()->end()
                             ->end()
                         ->end()
                     ->end()

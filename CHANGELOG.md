@@ -4,6 +4,7 @@
 ### Added
 - Allow the static analysis cache to be disabled by setting `cache` to `false` or `null`
 - Add a `--warm-coverage-cache` CLI option to populate the static analysis cache without running scenarios
+- Added `includeSource` option to XML report configuration
 
 ### Fixed
 - `includeUncoveredFiles` is now a boolean setting, so values such as the string `"false"` are rejected instead of being treated as true

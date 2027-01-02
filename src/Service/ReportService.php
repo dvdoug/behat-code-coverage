@@ -114,7 +114,7 @@ class ReportService
                     echo $facade->renderText($config['target'], $thresholds, $config['showUncoveredFiles'], $config['showOnlySummary'], $config['showColors']);
                     break;
                 case 'xml':
-                    $facade->renderXml($config['target']);
+                    $facade->renderXml($config['target'], $config['includeSource']);
                     break;
                 case 'cobertura':
                     $facade->renderCobertura($config['target']);
@@ -189,7 +189,7 @@ class ReportService
                     echo $buffer;
                     break;
                 case 'xml':
-                    $report = new XmlFacade('');
+                    $report = new XmlFacade('', $config['includeSource']);
                     $report->process($coverage, $config['target']);
                     break;
                 case 'cobertura':
