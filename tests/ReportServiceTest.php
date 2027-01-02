@@ -291,6 +291,9 @@ class ReportServiceTest extends TestCase
         if (method_exists(Driver::class, 'version')) {
             $driver->method('version')->willReturn('1.0');
         }
+        if (method_exists(Driver::class, 'granularity')) {
+            $driver->method('granularity')->willReturn(Granularity::Line);
+        }
         $coverage = new CodeCoverage($driver, new Filter());
 
         $reportService = new ReportService(
