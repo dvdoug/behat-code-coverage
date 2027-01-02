@@ -39,6 +39,45 @@ class ReportService
         $this->config = $reportConfig;
     }
 
+    // Omitted colour keys come from the installed php-code-coverage Colors::default().
+    // php-code-coverage 12.5 only accepts the five light-mode colours.
+    private function htmlColors(array $config): Colors
+    {
+        $configured = $config['colors'] ?? [];
+        $defaults = Colors::default();
+
+        if (InstalledVersions::satisfies(new \Composer\Semver\VersionParser(), 'phpunit/php-code-coverage', '<14')) {
+            return Colors::from(
+                $configured['successLow'] ?? $defaults->successLow(),
+                $configured['successMedium'] ?? $defaults->successMedium(),
+                $configured['successHigh'] ?? $defaults->successHigh(),
+                $configured['warning'] ?? $defaults->warning(),
+                $configured['danger'] ?? $defaults->danger(),
+            );
+        }
+
+        return Colors::from(
+            $configured['successLow'] ?? $defaults->successLow(),
+            $configured['successLowDark'] ?? $defaults->successLowDark(),
+            $configured['successMedium'] ?? $defaults->successMedium(),
+            $configured['successMediumDark'] ?? $defaults->successMediumDark(),
+            $configured['successHigh'] ?? $defaults->successHigh(),
+            $configured['successHighDark'] ?? $defaults->successHighDark(),
+            $configured['successBar'] ?? $defaults->successBar(),
+            $configured['successBarDark'] ?? $defaults->successBarDark(),
+            $configured['warning'] ?? $defaults->warning(),
+            $configured['warningDark'] ?? $defaults->warningDark(),
+            $configured['warningBar'] ?? $defaults->warningBar(),
+            $configured['warningBarDark'] ?? $defaults->warningBarDark(),
+            $configured['danger'] ?? $defaults->danger(),
+            $configured['dangerDark'] ?? $defaults->dangerDark(),
+            $configured['dangerBar'] ?? $defaults->dangerBar(),
+            $configured['dangerBarDark'] ?? $defaults->dangerBarDark(),
+            $configured['breadcrumbs'] ?? $defaults->breadcrumbs(),
+            $configured['breadcrumbsDark'] ?? $defaults->breadcrumbsDark(),
+        );
+    }
+
     public function generateReport(CodeCoverage $coverage): void
     {
         if (InstalledVersions::satisfies(new \Composer\Semver\VersionParser(), 'phpunit/php-code-coverage', '<14')) {
@@ -70,26 +109,7 @@ class ReportService
                         $config['lowUpperBound'],
                         $config['highLowerBound'],
                     );
-                    $colors = Colors::from(
-                        $config['colors']['successLow'],
-                        $config['colors']['successLowDark'],
-                        $config['colors']['successMedium'],
-                        $config['colors']['successMediumDark'],
-                        $config['colors']['successHigh'],
-                        $config['colors']['successHighDark'],
-                        $config['colors']['successBar'],
-                        $config['colors']['successBarDark'],
-                        $config['colors']['warning'],
-                        $config['colors']['warningDark'],
-                        $config['colors']['warningBar'],
-                        $config['colors']['warningBarDark'],
-                        $config['colors']['danger'],
-                        $config['colors']['dangerDark'],
-                        $config['colors']['dangerBar'],
-                        $config['colors']['dangerBarDark'],
-                        $config['colors']['breadcrumbs'],
-                        $config['colors']['breadcrumbsDark'],
-                    );
+                    $colors = $this->htmlColors($config);
                     if ($config['customCSSFile']) {
                         $customCss = CustomCssFile::from($config['customCSSFile']);
                     } else {
@@ -149,13 +169,7 @@ class ReportService
                         $config['lowUpperBound'],
                         $config['highLowerBound'],
                     );
-                    $colors = Colors::from(
-                        $config['colors']['successLow'],
-                        $config['colors']['successMedium'],
-                        $config['colors']['successHigh'],
-                        $config['colors']['warning'],
-                        $config['colors']['danger'],
-                    );
+                    $colors = $this->htmlColors($config);
                     if ($config['customCSSFile']) {
                         $customCss = CustomCssFile::from($config['customCSSFile']);
                     } else {

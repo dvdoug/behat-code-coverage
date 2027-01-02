@@ -8,6 +8,7 @@
 - `includeUncoveredFiles` is now a boolean setting, so values such as the string `"false"` are rejected instead of being treated as true
 - Honour the Crap4j `threshold` option and generate `serialized` reports when php-code-coverage 12 is installed
 - Honour the text report `target` option when php-code-coverage 12 is installed
+- HTML report colour defaults now come from the installed php-code-coverage `Colors::default()` instead of frozen 14.0 values. Omitted keys are filled from upstream, including the 12.5 five-colour `Colors::from()` path
 
 ### Changed
 - Cobertura reports do not support a project `name`; the unused option is no longer documented
