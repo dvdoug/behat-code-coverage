@@ -6,9 +6,6 @@ declare(strict_types=1);
 
 namespace DVDoug\Behat\CodeCoverage\Test;
 
-use Behat\Testwork\ServiceContainer\Configuration\ConfigurationTree;
-use Behat\Testwork\ServiceContainer\ContainerLoader;
-use Behat\Testwork\ServiceContainer\ExtensionManager;
 use DVDoug\Behat\CodeCoverage\Extension;
 use DVDoug\Behat\CodeCoverage\Service\ReportService;
 use DVDoug\Behat\CodeCoverage\Subscriber\EventSubscriber;
@@ -22,6 +19,8 @@ use SebastianBergmann\CodeCoverage\Driver\XdebugNotEnabledException;
 use SebastianBergmann\CodeCoverage\Filter;
 use SebastianBergmann\CodeCoverage\NoCodeCoverageDriverAvailableException;
 use SebastianBergmann\CodeCoverage\NoSupportedDriverAvailableException;
+use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
+use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\Definition\NodeInterface;
 use Symfony\Component\Config\Definition\Processor;
@@ -30,7 +29,6 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 
-use function dirname;
 use function sys_get_temp_dir;
 use function class_exists;
 
@@ -38,43 +36,29 @@ class ExtensionTest extends TestCase
 {
     public function testConfigParses(): void
     {
-        $tree = new ConfigurationTree();
-        $config = $tree->getConfigTree(
-            [
-                'code_coverage' => new Extension(),
-            ]
-        );
-
-        self::assertInstanceOf(NodeInterface::class, $config);
+        self::assertSame('code_coverage', (new Extension())->getConfigKey());
+        self::assertInstanceOf(NodeInterface::class, $this->extensionConfigTree());
     }
 
     public function testIncludeUncoveredFilesRequiresBoolean(): void
     {
-        $tree = (new ConfigurationTree())->getConfigTree(
-            [
-                'code_coverage' => new Extension(),
-            ]
-        );
+        $tree = $this->extensionConfigTree();
         $processor = new Processor();
 
         $config = $processor->process($tree, [
             [
-                'code_coverage' => [
-                    'filter' => [
-                        'includeUncoveredFiles' => false,
-                    ],
+                'filter' => [
+                    'includeUncoveredFiles' => false,
                 ],
             ],
         ]);
-        self::assertFalse($config['code_coverage']['filter']['includeUncoveredFiles']);
+        self::assertFalse($config['filter']['includeUncoveredFiles']);
 
         $this->expectException(InvalidConfigurationException::class);
         $processor->process($tree, [
             [
-                'code_coverage' => [
-                    'filter' => [
-                        'includeUncoveredFiles' => 'false',
-                    ],
+                'filter' => [
+                    'includeUncoveredFiles' => 'false',
                 ],
             ],
         ]);
@@ -82,45 +66,26 @@ class ExtensionTest extends TestCase
 
     public function testCoberturaNameRemainsAccepted(): void
     {
-        $tree = (new ConfigurationTree())->getConfigTree(
+        $config = (new Processor())->process($this->extensionConfigTree(), [
             [
-                'code_coverage' => new Extension(),
-            ]
-        );
-
-        $config = (new Processor())->process($tree, [
-            [
-                'code_coverage' => [
-                    'reports' => [
-                        'cobertura' => [
-                            'target' => 'cobertura.xml',
-                            'name' => 'SomeName',
-                        ],
+                'reports' => [
+                    'cobertura' => [
+                        'target' => 'cobertura.xml',
+                        'name' => 'SomeName',
                     ],
                 ],
             ],
         ]);
 
-        self::assertSame('SomeName', $config['code_coverage']['reports']['cobertura']['name']);
+        self::assertSame('SomeName', $config['reports']['cobertura']['name']);
     }
 
     public function testContainerLoads(): void
     {
-        $container = new ContainerBuilder();
-        $container->setParameter('paths.base', dirname(__DIR__));
-        $container->setParameter('extensions', [Extension::class]);
+        $config = (new Processor())->process($this->extensionConfigTree(), [[]]);
 
-        $loader = new ContainerLoader(new ExtensionManager([]));
-        $loader->load(
-            $container,
-            [
-                [
-                    'extensions' => [
-                        Extension::class => [],
-                    ],
-                ],
-            ]
-        );
+        $container = new ContainerBuilder();
+        (new Extension())->load($container, $config);
 
         self::assertTrue($container->hasParameter('behat.code_coverage.config.filter'));
         self::assertTrue($container->hasParameter('behat.code_coverage.config.reports'));
@@ -215,6 +180,17 @@ class ExtensionTest extends TestCase
         $container->compile();
 
         self::assertNull($container->getDefinition(EventSubscriber::class)->getArgument(1));
+    }
+
+    private function extensionConfigTree(): NodeInterface
+    {
+        $extension = new Extension();
+        $treeBuilder = new TreeBuilder($extension->getConfigKey());
+        /** @var ArrayNodeDefinition $rootNode */
+        $rootNode = $treeBuilder->getRootNode();
+        $extension->configure($rootNode);
+
+        return $treeBuilder->buildTree();
     }
 
     private function coverageContainer(?InputInterface $input = null, ?OutputInterface $output = null): ContainerBuilder
