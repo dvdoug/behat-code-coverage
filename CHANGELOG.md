@@ -8,6 +8,7 @@
 - `includeUncoveredFiles` is now a boolean setting, so values such as the string `"false"` are rejected instead of being treated as true
 - Honour the Crap4j `threshold` option and generate `serialized` reports when php-code-coverage 12 is installed
 - Honour the text report `target` option when php-code-coverage 12 is installed
+- Record each scenario's result when coverage collection stops, so XML and serialized reports no longer mark every test as `unknown`
 
 ### Changed
 - Cobertura reports do not support a project `name`; the unused option is no longer documented
