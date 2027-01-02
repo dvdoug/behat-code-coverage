@@ -29,8 +29,12 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 
+use function file_put_contents;
 use function sys_get_temp_dir;
 use function class_exists;
+use function realpath;
+use function unlink;
+use function behatCodeCoverageLive;
 
 class ExtensionTest extends TestCase
 {
@@ -66,49 +70,39 @@ class ExtensionTest extends TestCase
 
     public function testXMLIncludeSourceDefaultsToTrueAndRequiresBoolean(): void
     {
-        $tree = (new ConfigurationTree())->getConfigTree(
-            [
-                'code_coverage' => new Extension(),
-            ]
-        );
+        $tree = $this->extensionConfigTree();
         $processor = new Processor();
 
         $config = $processor->process($tree, [
             [
-                'code_coverage' => [
-                    'reports' => [
-                        'xml' => [
-                            'target' => 'coverage-xml',
-                        ],
+                'reports' => [
+                    'xml' => [
+                        'target' => 'coverage-xml',
                     ],
                 ],
             ],
         ]);
-        self::assertTrue($config['code_coverage']['reports']['xml']['includeSource']);
+        self::assertTrue($config['reports']['xml']['includeSource']);
 
         $config = $processor->process($tree, [
             [
-                'code_coverage' => [
-                    'reports' => [
-                        'xml' => [
-                            'target' => 'coverage-xml',
-                            'includeSource' => false,
-                        ],
+                'reports' => [
+                    'xml' => [
+                        'target' => 'coverage-xml',
+                        'includeSource' => false,
                     ],
                 ],
             ],
         ]);
-        self::assertFalse($config['code_coverage']['reports']['xml']['includeSource']);
+        self::assertFalse($config['reports']['xml']['includeSource']);
 
         $this->expectException(InvalidConfigurationException::class);
         $processor->process($tree, [
             [
-                'code_coverage' => [
-                    'reports' => [
-                        'xml' => [
-                            'target' => 'coverage-xml',
-                            'includeSource' => 'false',
-                        ],
+                'reports' => [
+                    'xml' => [
+                        'target' => 'coverage-xml',
+                        'includeSource' => 'false',
                     ],
                 ],
             ],
@@ -141,6 +135,102 @@ class ExtensionTest extends TestCase
         self::assertTrue($container->hasParameter('behat.code_coverage.config.filter'));
         self::assertTrue($container->hasParameter('behat.code_coverage.config.reports'));
         self::assertTrue($container->hasParameter('behat.code_coverage.config.branchAndPathCoverage'));
+        self::assertTrue($container->hasParameter('behat.code_coverage.config.ignoreDeprecatedCode'));
+        self::assertFalse($container->getParameter('behat.code_coverage.config.ignoreDeprecatedCode'));
+    }
+
+    public function testIgnoreDeprecatedCodeRequiresBoolean(): void
+    {
+        $tree = $this->extensionConfigTree();
+        $processor = new Processor();
+
+        $config = $processor->process($tree, [
+            [
+                'ignoreDeprecatedCode' => true,
+            ],
+        ]);
+        self::assertTrue($config['ignoreDeprecatedCode']);
+
+        $config = $processor->process($tree, [
+            [],
+        ]);
+        self::assertFalse($config['ignoreDeprecatedCode']);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $processor->process($tree, [
+            [
+                'ignoreDeprecatedCode' => 'true',
+            ],
+        ]);
+    }
+
+    public function testInitCodeCoverageHonoursIgnoreDeprecatedCode(): void
+    {
+        try {
+            $selector = new Selector();
+            $selector->forLineCoverage(new Filter());
+        } catch (NoSupportedDriverAvailableException|NoCodeCoverageDriverAvailableException|XdebugNotEnabledException|XdebugNotAvailableException $e) {
+            $this->markTestSkipped('Requires code coverage enabled');
+        }
+
+        $file = sys_get_temp_dir() . '/behat-code-coverage-deprecated-example.php';
+        file_put_contents(
+            $file,
+            <<<'PHP'
+                <?php
+                function behatCodeCoverageLive(): int
+                {
+                    return 1;
+                }
+
+                /**
+                 * @deprecated
+                 */
+                function behatCodeCoverageOld(): int
+                {
+                    return 2;
+                }
+                PHP
+        );
+
+        $filterConfig = [
+            'include' => [
+                'directories' => [],
+                'files' => [$file],
+            ],
+            'exclude' => [
+                'directories' => [],
+                'files' => [],
+            ],
+            'includeUncoveredFiles' => true,
+        ];
+
+        $output = $this->createStub(OutputInterface::class);
+        $extension = new Extension();
+
+        try {
+            require_once $file;
+
+            $included = $extension->initCodeCoverage(new Filter(), $filterConfig, false, sys_get_temp_dir() . '/behat-code-coverage-cache', $output, false);
+            $included->start('deprecated-included');
+            behatCodeCoverageLive();
+            $included->stop();
+
+            $includedLines = $included->getData()->lineCoverage()[realpath($file)] ?? [];
+            self::assertArrayHasKey(4, $includedLines);
+            self::assertArrayHasKey(12, $includedLines);
+
+            $ignored = $extension->initCodeCoverage(new Filter(), $filterConfig, false, sys_get_temp_dir() . '/behat-code-coverage-cache', $output, true);
+            $ignored->start('deprecated-ignored');
+            behatCodeCoverageLive();
+            $ignored->stop();
+
+            $ignoredLines = $ignored->getData()->lineCoverage()[realpath($file)] ?? [];
+            self::assertArrayHasKey(4, $ignoredLines);
+            self::assertArrayNotHasKey(12, $ignoredLines);
+        } finally {
+            unlink($file);
+        }
     }
 
     public function testContainerBuildsIncludingCoveredFiles(): void
@@ -259,6 +349,7 @@ class ExtensionTest extends TestCase
     private function configureCoverageParameters(ContainerBuilder $container, bool $branchAndPathCoverage, bool $includeUncoveredFiles, bool $processUncoveredFiles): void
     {
         $container->setParameter('behat.code_coverage.config.branchAndPathCoverage', $branchAndPathCoverage);
+        $container->setParameter('behat.code_coverage.config.ignoreDeprecatedCode', false);
         $container->setParameter('behat.code_coverage.config.cache', sys_get_temp_dir());
         $container->setParameter(
             'behat.code_coverage.config.filter',

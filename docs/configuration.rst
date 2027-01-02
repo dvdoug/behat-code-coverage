@@ -401,6 +401,30 @@ Xdebug to stay loaded, so run Behat with ``--xdebug`` as described under Driver.
 
 .. _`https://doug.codes/php-code-coverage`: https://doug.codes/php-code-coverage
 
+Ignoring deprecated code
+------------------------
+PHPUnit can omit classes, methods and functions whose docblock contains ``@deprecated`` from coverage
+reports. Behat Code Coverage exposes the same php-code-coverage setting as ``ignoreDeprecatedCode``.
+This is the equivalent of PHPUnit's ``ignoreDeprecatedCodeUnits`` coverage attribute.
+
+.. code:: php
+
+    use Behat\Config\Config;
+    use Behat\Config\Extension;
+    use Behat\Config\Profile;
+    use Behat\Config\Suite;
+    use DVDoug\Behat\CodeCoverage\Extension as CodeCoverageExtension;
+
+    return (new Config())
+        ->withProfile((new Profile('default'))
+            ->withExtension(new Extension(CodeCoverageExtension::class, [
+                'ignoreDeprecatedCode' => true,
+            ])));
+
+By default ``ignoreDeprecatedCode`` is ``false``, matching both php-code-coverage and PHPUnit.
+The option is applied for every currently supported php-code-coverage release (12.5 and 14).
+php-code-coverage treats a code unit as deprecated when its docblock contains ``@deprecated``.
+
 Caching
 -------
 Since analysing source code files to generate coverage reports is computationally expensive, Behat Code Coverage

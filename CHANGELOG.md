@@ -3,6 +3,7 @@
 ## [Unreleased] - 2026-xx-xx
 ### Added
 - Added `includeSource` option to XML report configuration
+- `ignoreDeprecatedCode` configuration option, matching php-code-coverage's `CodeCoverage::ignoreDeprecatedCode()` and PHPUnit's `ignoreDeprecatedCodeUnits`
 
 ### Fixed
 - `includeUncoveredFiles` is now a boolean setting, so values such as the string `"false"` are rejected instead of being treated as true
