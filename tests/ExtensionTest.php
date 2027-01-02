@@ -66,53 +66,66 @@ class ExtensionTest extends TestCase
 
     public function testXMLIncludeSourceDefaultsToTrueAndRequiresBoolean(): void
     {
-        $tree = (new ConfigurationTree())->getConfigTree(
-            [
-                'code_coverage' => new Extension(),
-            ]
-        );
+        $tree = $this->extensionConfigTree();
         $processor = new Processor();
 
         $config = $processor->process($tree, [
             [
-                'code_coverage' => [
-                    'reports' => [
-                        'xml' => [
-                            'target' => 'coverage-xml',
-                        ],
+                'reports' => [
+                    'xml' => [
+                        'target' => 'coverage-xml',
                     ],
                 ],
             ],
         ]);
-        self::assertTrue($config['code_coverage']['reports']['xml']['includeSource']);
+        self::assertTrue($config['reports']['xml']['includeSource']);
 
         $config = $processor->process($tree, [
             [
-                'code_coverage' => [
-                    'reports' => [
-                        'xml' => [
-                            'target' => 'coverage-xml',
-                            'includeSource' => false,
-                        ],
+                'reports' => [
+                    'xml' => [
+                        'target' => 'coverage-xml',
+                        'includeSource' => false,
                     ],
                 ],
             ],
         ]);
-        self::assertFalse($config['code_coverage']['reports']['xml']['includeSource']);
+        self::assertFalse($config['reports']['xml']['includeSource']);
 
         $this->expectException(InvalidConfigurationException::class);
         $processor->process($tree, [
             [
-                'code_coverage' => [
-                    'reports' => [
-                        'xml' => [
-                            'target' => 'coverage-xml',
-                            'includeSource' => 'false',
-                        ],
+                'reports' => [
+                    'xml' => [
+                        'target' => 'coverage-xml',
+                        'includeSource' => 'false',
                     ],
                 ],
             ],
         ]);
+    }
+
+    public function testHTMLColourDefaultsAreUnsetSoUpstreamDefaultsApply(): void
+    {
+        $config = (new Processor())->process($this->extensionConfigTree(), [
+            [
+                'reports' => [
+                    'html' => [
+                        'target' => 'coverage-html',
+                    ],
+                ],
+            ],
+        ]);
+
+        $colors = $config['reports']['html']['colors'];
+        self::assertNull($colors['successLow']);
+        self::assertNull($colors['successMedium']);
+        self::assertNull($colors['successHigh']);
+        self::assertNull($colors['warning']);
+        self::assertNull($colors['danger']);
+        self::assertNull($colors['dangerDark']);
+        self::assertNull($colors['breadcrumbs']);
+        self::assertNull($colors['breadcrumbsDark']);
     }
 
     public function testCoberturaNameRemainsAccepted(): void

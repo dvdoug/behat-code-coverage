@@ -196,24 +196,7 @@ basis. It is configured by setting the ``html`` key. The default values are outl
                         'lowUpperBound' => 50,
                         'highLowerBound' => 90,
                         'colors' => [
-                            'successLow' => '#d6e6f2',
-                            'successLowDark' => '#1e3550',
-                            'successMedium' => '#b3d1e8',
-                            'successMediumDark' => '#2d4f6e',
-                            'successHigh' => '#8cb4d5',
-                            'successHighDark' => '#2a4a6b',
-                            'successBar' => '#1a73b4',
-                            'successBarDark' => '#1560a0',
-                            'warning' => '#fdf0d5',
-                            'warningDark' => '#3d3010',
-                            'warningBar' => '#e5a100',
-                            'warningBarDark' => '#b88a00',
-                            'danger' => '#fad4c0',
-                            'dangerDark' => '#4a2a10',
-                            'dangerBar' => '#d45500',
-                            'dangerBarDark' => '#b54400',
-                            'breadcrumbs' => 'var(--bs-gray-200)',
-                            'breadcrumbsDark' => 'var(--bs-gray-800)',
+                            // optional; omitted keys use the installed php-code-coverage defaults
                         ],
                         'customCSSFile' => null,  // defaults to null, i.e. no custom CSS file
                     ],
@@ -225,6 +208,13 @@ basis. It is configured by setting the ``html`` key. The default values are outl
   coverage and green for high coverage. If desired, the thresholds for each colour can be configured via
   ``lowUpperBound`` and ``highLowerBound``, and the precise colours used via the ``colors`` key. Further customisation
   may be done via specifying a custom CSS file
+* Colour keys that are omitted use ``SebastianBergmann\CodeCoverage\Report\Html\Colors::default()`` from the
+  installed php-code-coverage version, so the report follows upstream defaults as that library changes them.
+  php-code-coverage 12.5's ``Colors::from()`` accepts ``successLow``, ``successMedium``, ``successHigh``,
+  ``warning`` and ``danger``. Its HTML stylesheet currently hardcodes those colours, so changing them has no
+  effect on a 12.5 report. php-code-coverage 14 applies the configured colours and also accepts the matching
+  ``*Dark`` keys, ``successBar``, ``warningBar``, ``dangerBar`` and ``breadcrumbs``. Keys that the installed
+  version does not use are accepted and ignored.
 
   .. note::
     The ``colors`` and ``customCSSFile`` settings are only available from php-code-coverage v10
