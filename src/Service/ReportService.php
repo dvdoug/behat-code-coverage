@@ -7,6 +7,7 @@ declare(strict_types=1);
 namespace DVDoug\Behat\CodeCoverage\Service;
 
 use Composer\InstalledVersions;
+use DateTimeImmutable;
 use SebastianBergmann\CodeCoverage\CodeCoverage;
 use SebastianBergmann\CodeCoverage\Report\Clover;
 use SebastianBergmann\CodeCoverage\Report\Cobertura;
@@ -22,6 +23,8 @@ use SebastianBergmann\CodeCoverage\Report\Thresholds;
 use SebastianBergmann\CodeCoverage\Report\Xml\Facade as XmlFacade;
 use SebastianBergmann\CodeCoverage\Serialization\Serializer;
 use RuntimeException;
+use SebastianBergmann\CodeCoverage\Version;
+use SebastianBergmann\Environment\Runtime;
 
 use function dirname;
 use function file_put_contents;
@@ -114,7 +117,17 @@ class ReportService
                     echo $facade->renderText($config['target'], $thresholds, $config['showUncoveredFiles'], $config['showOnlySummary'], $config['showColors']);
                     break;
                 case 'xml':
-                    $facade->renderXml($config['target'], $config['includeSource']);
+                    $driverInformation = $coverage->driverInformation();
+                    $facade->renderXml(
+                        $config['target'],
+                        $config['includeSource'],
+                        new Runtime(),
+                        new DateTimeImmutable(),
+                        $this->xmlGeneratorVersion(),
+                        Version::id(),
+                        $driverInformation['name'],
+                        $driverInformation['version'],
+                    );
                     break;
                 case 'cobertura':
                     $facade->renderCobertura($config['target']);
@@ -189,7 +202,7 @@ class ReportService
                     echo $buffer;
                     break;
                 case 'xml':
-                    $report = new XmlFacade('', $config['includeSource']);
+                    $report = new XmlFacade($this->xmlGeneratorVersion(), $config['includeSource']);
                     $report->process($coverage, $config['target']);
                     break;
                 case 'cobertura':
@@ -212,5 +225,13 @@ class ReportService
         if (file_put_contents($target, $buffer) === false) {
             throw new RuntimeException(sprintf('Could not write text report to "%s"', $target));
         }
+    }
+
+    private function xmlGeneratorVersion(): string
+    {
+        return sprintf(
+            'Behat Code Coverage %s',
+            InstalledVersions::getPrettyVersion('dvdoug/behat-code-coverage') ?? 'unknown'
+        );
     }
 }
