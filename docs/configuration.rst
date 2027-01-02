@@ -13,6 +13,26 @@ Driver
 In order to generate code coverage data, you must have a code coverage driver installed - you may use either Xdebug or
 the PCOV extension. Drivers are detected at runtime, they do not need to be configured.
 
+PCOV collects line coverage and needs no extra Behat command-line flag.
+
+Xdebug needs Behat's ``--xdebug`` flag. Every Behat version this library supports (3.27 and later 3.x releases, and
+4.x) restarts PHP with Xdebug unloaded unless that flag is present, or an Xdebug debugging session is already active.
+When Xdebug is the only driver installed and Behat is started without ``--xdebug``, this extension prints a warning
+that no coverage driver is available and continues without writing a report.
+
+.. code::
+
+    vendor/bin/behat --xdebug
+
+Xdebug 3 also needs coverage mode enabled, for example with the ``XDEBUG_MODE=coverage`` environment variable or the
+``xdebug.mode=coverage`` PHP setting. ``--xdebug`` keeps Xdebug loaded; coverage mode is what allows php-code-coverage
+to collect data. If Xdebug is loaded without coverage mode, this extension prints a warning and continues without a
+report.
+
+When both PCOV and Xdebug are installed, php-code-coverage uses PCOV for line coverage. Omitting ``--xdebug`` still
+produces a line coverage report in that setup, because PCOV remains available after Behat unloads Xdebug. Branch and
+path coverage still require Xdebug, so pass ``--xdebug`` when you want those metrics.
+
 Filter
 ------
 A filter is the mechanism to include (or exclude) directories or files from the generated coverage reports. Technically
@@ -371,7 +391,8 @@ traditional line-based data. More information on this topic is available at `htt
                 'branchAndPathCoverage' => true,
             ])));
 
-By default ``branchAndPathCoverage`` is true when running under Xdebug, false otherwise.
+By default ``branchAndPathCoverage`` is true when running under Xdebug, false otherwise. Collecting this data requires
+Xdebug to stay loaded, so run Behat with ``--xdebug`` as described under Driver.
 
 .. _`https://doug.codes/php-code-coverage`: https://doug.codes/php-code-coverage
 

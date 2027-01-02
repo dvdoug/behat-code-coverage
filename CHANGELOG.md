@@ -7,6 +7,7 @@
 
 ### Changed
 - Cobertura reports do not support a project `name`; the unused option is no longer documented
+- Document that Xdebug coverage requires Behat's `--xdebug` flag, and that Xdebug 3 also needs coverage mode enabled
 
 ## [5.5.0] - 2026-06-28
 ### Added

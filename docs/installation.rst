@@ -51,6 +51,9 @@ explained in the next section.
                 ],
             ])));
 
+Run Behat as usual after configuring the extension. When you collect coverage with Xdebug, pass Behat's ``--xdebug``
+flag so Xdebug stays loaded; see the driver notes in the next section.
+
 Compatibility
 -------------
 Since both PHPUnit and Behat Code Coverage both depend upon php-code-coverage, it is not always possible to run an
