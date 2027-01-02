@@ -11,6 +11,7 @@ use DVDoug\Behat\CodeCoverage\Service\ReportService;
 use DVDoug\Behat\CodeCoverage\Subscriber\EventSubscriber;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 use SebastianBergmann\CodeCoverage\CodeCoverage;
 use SebastianBergmann\CodeCoverage\Driver\Granularity;
 use SebastianBergmann\CodeCoverage\Driver\Selector;
@@ -66,51 +67,68 @@ class ExtensionTest extends TestCase
 
     public function testXMLIncludeSourceDefaultsToTrueAndRequiresBoolean(): void
     {
-        $tree = (new ConfigurationTree())->getConfigTree(
-            [
-                'code_coverage' => new Extension(),
-            ]
-        );
+        $tree = $this->extensionConfigTree();
         $processor = new Processor();
 
         $config = $processor->process($tree, [
             [
-                'code_coverage' => [
-                    'reports' => [
-                        'xml' => [
-                            'target' => 'coverage-xml',
-                        ],
+                'reports' => [
+                    'xml' => [
+                        'target' => 'coverage-xml',
                     ],
                 ],
             ],
         ]);
-        self::assertTrue($config['code_coverage']['reports']['xml']['includeSource']);
+        self::assertTrue($config['reports']['xml']['includeSource']);
 
         $config = $processor->process($tree, [
             [
-                'code_coverage' => [
-                    'reports' => [
-                        'xml' => [
-                            'target' => 'coverage-xml',
-                            'includeSource' => false,
-                        ],
+                'reports' => [
+                    'xml' => [
+                        'target' => 'coverage-xml',
+                        'includeSource' => false,
                     ],
                 ],
             ],
         ]);
-        self::assertFalse($config['code_coverage']['reports']['xml']['includeSource']);
+        self::assertFalse($config['reports']['xml']['includeSource']);
 
         $this->expectException(InvalidConfigurationException::class);
         $processor->process($tree, [
             [
-                'code_coverage' => [
-                    'reports' => [
-                        'xml' => [
-                            'target' => 'coverage-xml',
-                            'includeSource' => 'false',
-                        ],
+                'reports' => [
+                    'xml' => [
+                        'target' => 'coverage-xml',
+                        'includeSource' => 'false',
                     ],
                 ],
+            ],
+        ]);
+    }
+
+    public function testDisableCodeCoverageIgnoreDefaultsToFalse(): void
+    {
+        $config = (new Processor())->process($this->extensionConfigTree(), [[]]);
+
+        self::assertFalse($config['disableCodeCoverageIgnore']);
+    }
+
+    public function testDisableCodeCoverageIgnoreRequiresBoolean(): void
+    {
+        $tree = $this->extensionConfigTree();
+        $processor = new Processor();
+
+        $config = $processor->process($tree, [
+            [
+                'disableCodeCoverageIgnore' => true,
+            ],
+        ]);
+        self::assertTrue($config['disableCodeCoverageIgnore']);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $processor->process($tree, [
+            [
+                'disableCodeCoverageIgnore' => 'true',
             ],
         ]);
     }
@@ -141,6 +159,8 @@ class ExtensionTest extends TestCase
         self::assertTrue($container->hasParameter('behat.code_coverage.config.filter'));
         self::assertTrue($container->hasParameter('behat.code_coverage.config.reports'));
         self::assertTrue($container->hasParameter('behat.code_coverage.config.branchAndPathCoverage'));
+        self::assertTrue($container->hasParameter('behat.code_coverage.config.disableCodeCoverageIgnore'));
+        self::assertFalse($container->getParameter('behat.code_coverage.config.disableCodeCoverageIgnore'));
     }
 
     public function testContainerBuildsIncludingCoveredFiles(): void
@@ -164,6 +184,31 @@ class ExtensionTest extends TestCase
         $coverage = $container->get(CodeCoverage::class);
 
         self::assertInstanceOf(CodeCoverage::class, $coverage);
+        self::assertTrue($this->useAnnotationsForIgnoringCode($coverage));
+    }
+
+    public function testContainerBuildsWithCodeCoverageIgnoreDisabled(): void
+    {
+        try {
+            $selector = new Selector();
+            $selector->forLineCoverage(new Filter());
+        } catch (NoSupportedDriverAvailableException|NoCodeCoverageDriverAvailableException|XdebugNotEnabledException|XdebugNotAvailableException $e) {
+            $this->markTestSkipped('Requires code coverage enabled');
+        }
+
+        $container = $this->coverageContainer();
+        $container->setDefinition(Extension::class, new Definition(Extension::class));
+        $container->setDefinition(EventSubscriber::class, new Definition(EventSubscriber::class));
+        $container->getDefinition(EventSubscriber::class)->setArgument(0, ReportService::class);
+        $this->configureCoverageParameters($container, false, true, true, true);
+
+        $extension = new Extension();
+        $extension->process($container);
+
+        $coverage = $container->get(CodeCoverage::class);
+
+        self::assertInstanceOf(CodeCoverage::class, $coverage);
+        self::assertFalse($this->useAnnotationsForIgnoringCode($coverage));
     }
 
     public function testContainerBuildsExcludingCoveredFiles(): void
@@ -256,9 +301,10 @@ class ExtensionTest extends TestCase
         return $container;
     }
 
-    private function configureCoverageParameters(ContainerBuilder $container, bool $branchAndPathCoverage, bool $includeUncoveredFiles, bool $processUncoveredFiles): void
+    private function configureCoverageParameters(ContainerBuilder $container, bool $branchAndPathCoverage, bool $includeUncoveredFiles, bool $processUncoveredFiles, bool $disableCodeCoverageIgnore = false): void
     {
         $container->setParameter('behat.code_coverage.config.branchAndPathCoverage', $branchAndPathCoverage);
+        $container->setParameter('behat.code_coverage.config.disableCodeCoverageIgnore', $disableCodeCoverageIgnore);
         $container->setParameter('behat.code_coverage.config.cache', sys_get_temp_dir());
         $container->setParameter(
             'behat.code_coverage.config.filter',
@@ -283,5 +329,10 @@ class ExtensionTest extends TestCase
                 'processUncoveredFiles' => $processUncoveredFiles,
             ]
         );
+    }
+
+    private function useAnnotationsForIgnoringCode(CodeCoverage $coverage): bool
+    {
+        return (new ReflectionProperty(CodeCoverage::class, 'useAnnotationsForIgnoringCode'))->getValue($coverage);
     }
 }
