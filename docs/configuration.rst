@@ -399,6 +399,31 @@ traditional line-based data. More information on this topic is available at `htt
 By default ``branchAndPathCoverage`` is true when running under Xdebug, false otherwise. Collecting this data requires
 Xdebug to stay loaded, so run Behat with ``--xdebug`` as described under Driver.
 
+From php-code-coverage 14.2, coverage can also be requested at a specific granularity. The optional ``granularity``
+setting accepts ``line``, ``lineAndBranch`` or ``lineBranchAndPath``. When ``granularity`` is set it takes precedence
+over ``branchAndPathCoverage``.
+
+.. code:: php
+
+    use Behat\Config\Config;
+    use Behat\Config\Extension;
+    use Behat\Config\Profile;
+    use Behat\Config\Suite;
+    use DVDoug\Behat\CodeCoverage\Extension as CodeCoverageExtension;
+
+    return (new Config())
+        ->withProfile((new Profile('default'))
+            ->withExtension(new Extension(CodeCoverageExtension::class, [
+                'granularity' => 'lineAndBranch',
+            ])));
+
+* ``line`` collects line coverage only.
+* ``lineAndBranch`` collects line and branch coverage. This value is applied from php-code-coverage 14.2. On
+  php-code-coverage 12.5 and 14.0 to 14.1, branch data can only be collected together with path data, so Xdebug
+  collects branch and path coverage instead. php-code-coverage 14.2.0 to 14.3.1 accept ``lineAndBranch`` but collect
+  only line coverage; that upstream defect is fixed in 14.3.2.
+* ``lineBranchAndPath`` collects line, branch and path coverage.
+
 .. _`https://doug.codes/php-code-coverage`: https://doug.codes/php-code-coverage
 
 Caching

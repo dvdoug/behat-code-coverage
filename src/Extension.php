@@ -11,8 +11,12 @@ use Behat\Testwork\Cli\ServiceContainer\CliExtension;
 use Behat\Testwork\EventDispatcher\ServiceContainer\EventDispatcherExtension;
 use Behat\Testwork\ServiceContainer\Extension as ExtensionInterface;
 use Behat\Testwork\ServiceContainer\ExtensionManager;
+use Composer\InstalledVersions;
+use Composer\Semver\VersionParser;
 use DVDoug\Behat\CodeCoverage\Subscriber\EventSubscriber;
 use SebastianBergmann\CodeCoverage\CodeCoverage;
+use SebastianBergmann\CodeCoverage\Driver\Driver;
+use SebastianBergmann\CodeCoverage\Driver\Granularity;
 use SebastianBergmann\CodeCoverage\Driver\Selector;
 use SebastianBergmann\CodeCoverage\Driver\XdebugNotAvailableException;
 use SebastianBergmann\CodeCoverage\Driver\XdebugNotEnabledException;
@@ -30,6 +34,8 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
 use Symfony\Component\DependencyInjection\Reference;
 
+use function enum_exists;
+use function method_exists;
 use function sprintf;
 use function sys_get_temp_dir;
 use function realpath;
@@ -50,6 +56,7 @@ class Extension implements ExtensionInterface
 
         $container->setParameter('behat.code_coverage.config.filter', $config['filter']);
         $container->setParameter('behat.code_coverage.config.branchAndPathCoverage', $config['branchAndPathCoverage']);
+        $container->setParameter('behat.code_coverage.config.granularity', $config['granularity']);
         $container->setParameter('behat.code_coverage.config.reports', $config['reports'] ?? []);
         $container->setParameter('behat.code_coverage.config.cache', $config['cache']);
     }
@@ -63,6 +70,10 @@ class Extension implements ExtensionInterface
                 ->end()
                 ->booleanNode('branchAndPathCoverage')
                   ->defaultNull() // use null to mean auto
+                ->end()
+                ->enumNode('granularity')
+                    ->values([null, 'line', 'lineAndBranch', 'lineBranchAndPath'])
+                    ->defaultNull() // null means derive from branchAndPathCoverage
                 ->end()
                 ->arrayNode('filter')
                     ->addDefaultsIfNotSet()
@@ -224,17 +235,18 @@ class Extension implements ExtensionInterface
 
         $filterConfig = $container->getParameter('behat.code_coverage.config.filter');
         $branchPathConfig = $container->getParameter('behat.code_coverage.config.branchAndPathCoverage');
+        $granularityConfig = $container->getParameter('behat.code_coverage.config.granularity');
         $cacheDir = $container->getParameter('behat.code_coverage.config.cache');
 
         $canCollectCodeCoverage = !$input->hasParameterOption('--no-coverage');
         if ($canCollectCodeCoverage) {
             try {
-                $this->initCodeCoverage(new Filter(), $filterConfig, $branchPathConfig, $cacheDir, $output);
+                $this->initCodeCoverage(new Filter(), $filterConfig, $branchPathConfig, $cacheDir, $output, $granularityConfig);
 
                 $codeCoverageDefinition = $container->getDefinition(CodeCoverage::class);
                 $filterDefinition = $container->getDefinition(Filter::class);
                 $codeCoverageDefinition->setFactory([new Reference(self::class), 'initCodeCoverage']);
-                $codeCoverageDefinition->setArguments([$filterDefinition, $filterConfig, $branchPathConfig, $cacheDir, $output]);
+                $codeCoverageDefinition->setArguments([$filterDefinition, $filterConfig, $branchPathConfig, $cacheDir, $output, $granularityConfig]);
             } catch (NoSupportedDriverAvailableException|NoCodeCoverageDriverAvailableException|XdebugNotEnabledException|XdebugNotAvailableException $e) {
                 $output->writeln("<comment>{$e->getMessage()}</comment>");
                 $canCollectCodeCoverage = false;
@@ -246,7 +258,7 @@ class Extension implements ExtensionInterface
         }
     }
 
-    public function initCodeCoverage(Filter $filter, array $filterConfig, ?bool $branchPathConfig, string $cacheDir, OutputInterface $output): CodeCoverage
+    public function initCodeCoverage(Filter $filter, array $filterConfig, ?bool $branchPathConfig, string $cacheDir, OutputInterface $output, ?string $granularityConfig = null): CodeCoverage
     {
         $files = [];
 
@@ -274,18 +286,7 @@ class Extension implements ExtensionInterface
             $filter->includeFile($file);
         }
 
-        $selector = new Selector();
-        $driver = $selector->forLineCoverage($filter);
-        if ($branchPathConfig !== false) {
-            try {
-                $driver = $selector->forLineAndPathCoverage($filter);
-            } catch (NoSupportedDriverAvailableException|NoCodeCoverageDriverWithPathCoverageSupportAvailableException|XdebugNotAvailableException|XdebugNotEnabledException $e) {
-                // fallback driver is already set
-                if ($branchPathConfig === true) { // only warn if explicitly enabled
-                    $output->writeln(sprintf('<info>%s does not support collecting branch and path data</info>', $driver->nameAndVersion()));
-                }
-            }
-        }
+        $driver = $this->selectCoverageDriver($filter, $branchPathConfig, $granularityConfig, $output);
 
         $codeCoverage = new CodeCoverage($driver, $filter);
         $codeCoverage->cacheStaticAnalysis($cacheDir);
@@ -297,5 +298,110 @@ class Extension implements ExtensionInterface
         }
 
         return $codeCoverage;
+    }
+
+    private function selectCoverageDriver(Filter $filter, ?bool $branchPathConfig, ?string $granularityConfig, OutputInterface $output): Driver
+    {
+        $requested = $this->requestedGranularity($branchPathConfig, $granularityConfig);
+        $warnOnFallback = $this->shouldWarnWhenRequestedGranularityIsUnavailable($branchPathConfig, $granularityConfig);
+        $selector = new Selector();
+
+        if ($this->supportsGranularitySelection($selector)) {
+            return $this->selectDriverWithGranularity($selector, $filter, $requested, $warnOnFallback, $output);
+        }
+
+        return $this->selectDriverWithLegacyApi($selector, $filter, $requested, $warnOnFallback, $output);
+    }
+
+    private function requestedGranularity(?bool $branchPathConfig, ?string $granularityConfig): string
+    {
+        if ($granularityConfig !== null) {
+            return $granularityConfig;
+        }
+
+        if ($branchPathConfig === false) {
+            return 'line';
+        }
+
+        return 'lineBranchAndPath';
+    }
+
+    private function shouldWarnWhenRequestedGranularityIsUnavailable(?bool $branchPathConfig, ?string $granularityConfig): bool
+    {
+        if ($granularityConfig !== null) {
+            return $granularityConfig !== 'line';
+        }
+
+        return $branchPathConfig === true;
+    }
+
+    private function supportsGranularitySelection(Selector $selector): bool
+    {
+        return method_exists($selector, 'select') && enum_exists(Granularity::class);
+    }
+
+    private function selectDriverWithGranularity(Selector $selector, Filter $filter, string $requested, bool $warnOnFallback, OutputInterface $output): Driver
+    {
+        try {
+            $driver = $selector->select($filter, $this->granularityFromName($requested));
+        } catch (NoSupportedDriverAvailableException|NoCodeCoverageDriverAvailableException|NoCodeCoverageDriverWithPathCoverageSupportAvailableException|XdebugNotAvailableException|XdebugNotEnabledException $e) {
+            if ($requested === 'line') {
+                throw $e;
+            }
+
+            $driver = $selector->select($filter, Granularity::Line);
+            if ($warnOnFallback) {
+                $output->writeln(sprintf('<info>%s does not support collecting %s</info>', $driver->nameAndVersion(), $this->granularityLabel($requested)));
+            }
+
+            return $driver;
+        }
+
+        if ($requested === 'lineAndBranch' && InstalledVersions::satisfies(new VersionParser(), 'phpunit/php-code-coverage', '>=14.2 <14.3.2')) {
+            $output->writeln('<info>php-code-coverage before 14.3.2 collects only line coverage when line-and-branch granularity is requested</info>');
+        }
+
+        return $driver;
+    }
+
+    private function selectDriverWithLegacyApi(Selector $selector, Filter $filter, string $requested, bool $warnOnFallback, OutputInterface $output): Driver
+    {
+        $driver = $selector->forLineCoverage($filter);
+        if ($requested === 'line') {
+            return $driver;
+        }
+
+        try {
+            $driver = $selector->forLineAndPathCoverage($filter);
+        } catch (NoSupportedDriverAvailableException|NoCodeCoverageDriverWithPathCoverageSupportAvailableException|XdebugNotAvailableException|XdebugNotEnabledException $e) {
+            if ($warnOnFallback) {
+                $output->writeln(sprintf('<info>%s does not support collecting branch and path data</info>', $driver->nameAndVersion()));
+            }
+
+            return $driver;
+        }
+
+        if ($requested === 'lineAndBranch') {
+            $output->writeln('<info>line-and-branch coverage requires php-code-coverage 14.2 or later; collecting branch and path data instead</info>');
+        }
+
+        return $driver;
+    }
+
+    private function granularityFromName(string $granularity): Granularity
+    {
+        return match ($granularity) {
+            'line' => Granularity::Line,
+            'lineAndBranch' => Granularity::LineAndBranch,
+            'lineBranchAndPath' => Granularity::LineBranchAndPath,
+        };
+    }
+
+    private function granularityLabel(string $granularity): string
+    {
+        return match ($granularity) {
+            'lineAndBranch' => 'branch data',
+            default => 'branch and path data',
+        };
     }
 }
