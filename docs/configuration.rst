@@ -366,11 +366,14 @@ You can generate PHPUnit XML reports by setting the ``xml`` key.
                 'reports' => [
                     'xml' => [
                         'target' => '<directory>',  // no default value, you must specify
+                        'includeSource' => true,
                     ],
                 ],
             ])));
 
 * The mandatory ``target`` key specifies the target directory to use for the report.
+* ``includeSource`` controls whether the source code of covered files is written into the report. It defaults to
+  ``true``. Setting it to ``false`` omits the ``<source>`` element and reduces the size of the generated XML files.
 
 .. _phpcov: https://github.com/sebastianbergmann/phpcov
 

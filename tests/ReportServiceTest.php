@@ -11,14 +11,23 @@ use PHPUnit\Framework\TestCase;
 use SebastianBergmann\CodeCoverage\CodeCoverage;
 use SebastianBergmann\CodeCoverage\Driver\Driver;
 use SebastianBergmann\CodeCoverage\Driver\Granularity;
+use SebastianBergmann\CodeCoverage\Driver\Selector;
+use SebastianBergmann\CodeCoverage\Driver\XdebugNotAvailableException;
+use SebastianBergmann\CodeCoverage\Driver\XdebugNotEnabledException;
 use SebastianBergmann\CodeCoverage\Filter;
+use SebastianBergmann\CodeCoverage\NoCodeCoverageDriverAvailableException;
+use SebastianBergmann\CodeCoverage\NoSupportedDriverAvailableException;
 use Symfony\Component\Filesystem\Filesystem;
 
 use function file_get_contents;
+use function file_put_contents;
+use function glob;
 use function method_exists;
 use function ob_get_clean;
 use function ob_start;
+use function str_contains;
 use function sys_get_temp_dir;
+use function uniqid;
 
 class ReportServiceTest extends TestCase
 {
@@ -277,6 +286,7 @@ class ReportServiceTest extends TestCase
             [
                 'xml' => [
                     'target' => $reportDirectory,
+                    'includeSource' => true,
                 ],
             ]
         );
@@ -285,6 +295,58 @@ class ReportServiceTest extends TestCase
         self::assertFileExists($reportDirectory . '/index.xml');
 
         $filesystem->remove($reportDirectory);
+    }
+
+    public function testXMLReportHonoursIncludeSource(): void
+    {
+        try {
+            $selector = new Selector();
+            $selector->forLineCoverage(new Filter());
+        } catch (NoSupportedDriverAvailableException|NoCodeCoverageDriverAvailableException|XdebugNotEnabledException|XdebugNotAvailableException $e) {
+            $this->markTestSkipped('Requires code coverage enabled');
+        }
+
+        $filesystem = new Filesystem();
+        $sourceFile = sys_get_temp_dir() . '/' . uniqid('bcc-xml-src-', true) . '.php';
+        file_put_contents($sourceFile, "<?php\n\$bccXmlIncludeSourceSample = 1;\n");
+
+        $filter = new Filter();
+        $filter->includeFile($sourceFile);
+        $coverage = new CodeCoverage((new Selector())->forLineCoverage($filter), $filter);
+        $coverage->includeUncoveredFiles();
+        $coverage->start('test');
+        include $sourceFile;
+        $coverage->stop();
+
+        $withSourceDirectory = sys_get_temp_dir() . '/report-xml-with-source';
+        $withoutSourceDirectory = sys_get_temp_dir() . '/report-xml-without-source';
+        $filesystem->remove($withSourceDirectory);
+        $filesystem->remove($withoutSourceDirectory);
+
+        (new ReportService(
+            [
+                'xml' => [
+                    'target' => $withSourceDirectory,
+                    'includeSource' => true,
+                ],
+            ]
+        ))->generateReport($coverage);
+
+        (new ReportService(
+            [
+                'xml' => [
+                    'target' => $withoutSourceDirectory,
+                    'includeSource' => false,
+                ],
+            ]
+        ))->generateReport($coverage);
+
+        self::assertTrue($this->xmlReportContainsSource($withSourceDirectory));
+        self::assertFalse($this->xmlReportContainsSource($withoutSourceDirectory));
+
+        $filesystem->remove($withSourceDirectory);
+        $filesystem->remove($withoutSourceDirectory);
+        $filesystem->remove($sourceFile);
     }
 
     public function testCanGenerateCoberturaReport(): void
@@ -346,5 +408,21 @@ class ReportServiceTest extends TestCase
 
         $filesystem->remove($cloverReportFilename);
         $filesystem->remove($crap4jReportFilename);
+    }
+
+    private function xmlReportContainsSource(string $reportDirectory): bool
+    {
+        $xmlFiles = glob($reportDirectory . '/*.xml');
+        if ($xmlFiles === false) {
+            return false;
+        }
+
+        foreach ($xmlFiles as $xmlFile) {
+            if (str_contains(file_get_contents($xmlFile), '<source')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

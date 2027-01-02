@@ -64,6 +64,57 @@ class ExtensionTest extends TestCase
         ]);
     }
 
+    public function testXMLIncludeSourceDefaultsToTrueAndRequiresBoolean(): void
+    {
+        $tree = (new ConfigurationTree())->getConfigTree(
+            [
+                'code_coverage' => new Extension(),
+            ]
+        );
+        $processor = new Processor();
+
+        $config = $processor->process($tree, [
+            [
+                'code_coverage' => [
+                    'reports' => [
+                        'xml' => [
+                            'target' => 'coverage-xml',
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+        self::assertTrue($config['code_coverage']['reports']['xml']['includeSource']);
+
+        $config = $processor->process($tree, [
+            [
+                'code_coverage' => [
+                    'reports' => [
+                        'xml' => [
+                            'target' => 'coverage-xml',
+                            'includeSource' => false,
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+        self::assertFalse($config['code_coverage']['reports']['xml']['includeSource']);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $processor->process($tree, [
+            [
+                'code_coverage' => [
+                    'reports' => [
+                        'xml' => [
+                            'target' => 'coverage-xml',
+                            'includeSource' => 'false',
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+    }
+
     public function testCoberturaNameRemainsAccepted(): void
     {
         $config = (new Processor())->process($this->extensionConfigTree(), [
