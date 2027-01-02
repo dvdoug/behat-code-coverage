@@ -11,6 +11,7 @@ use Behat\Testwork\Cli\ServiceContainer\CliExtension;
 use Behat\Testwork\EventDispatcher\ServiceContainer\EventDispatcherExtension;
 use Behat\Testwork\ServiceContainer\Extension as ExtensionInterface;
 use Behat\Testwork\ServiceContainer\ExtensionManager;
+use Composer\XdebugHandler\XdebugHandler;
 use DVDoug\Behat\CodeCoverage\Subscriber\EventSubscriber;
 use SebastianBergmann\CodeCoverage\CodeCoverage;
 use SebastianBergmann\CodeCoverage\Driver\Selector;
@@ -236,7 +237,11 @@ class Extension implements ExtensionInterface
                 $codeCoverageDefinition->setFactory([new Reference(self::class), 'initCodeCoverage']);
                 $codeCoverageDefinition->setArguments([$filterDefinition, $filterConfig, $branchPathConfig, $cacheDir, $output]);
             } catch (NoSupportedDriverAvailableException|NoCodeCoverageDriverAvailableException|XdebugNotEnabledException|XdebugNotAvailableException $e) {
-                $output->writeln("<comment>{$e->getMessage()}</comment>");
+                $message = $e->getMessage();
+                if (XdebugHandler::getSkippedVersion() !== '') {
+                    $message .= '; re-run Behat with --xdebug';
+                }
+                $output->writeln("<comment>{$message}</comment>");
                 $canCollectCodeCoverage = false;
             }
         }

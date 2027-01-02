@@ -18,7 +18,8 @@ PCOV collects line coverage and needs no extra Behat command-line flag.
 Xdebug needs Behat's ``--xdebug`` flag. Every Behat version this library supports (3.27 and later 3.x releases, and
 4.x) restarts PHP with Xdebug unloaded unless that flag is present, or an Xdebug debugging session is already active.
 When Xdebug is the only driver installed and Behat is started without ``--xdebug``, this extension prints a warning
-that no coverage driver is available and continues without writing a report.
+that no coverage driver is available, tells you to re-run Behat with ``--xdebug``, and continues without writing a
+report. When Xdebug was never enabled, the warning is the original driver message.
 
 .. code::
 
