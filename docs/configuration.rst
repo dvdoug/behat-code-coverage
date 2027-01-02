@@ -374,6 +374,7 @@ You can generate PHPUnit XML reports by setting the ``xml`` key.
 * The mandatory ``target`` key specifies the target directory to use for the report.
 * ``includeSource`` controls whether the source code of covered files is written into the report. It defaults to
   ``true``. Setting it to ``false`` omits the ``<source>`` element and reduces the size of the generated XML files.
+* The generated ``index.xml`` includes a ``<build>`` element describing the PHP runtime, coverage driver, php-code-coverage version, and Behat Code Coverage as the report generator.
 
 .. _phpcov: https://github.com/sebastianbergmann/phpcov
 

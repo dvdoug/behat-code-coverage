@@ -6,6 +6,9 @@ declare(strict_types=1);
 
 namespace DVDoug\Behat\CodeCoverage\Test;
 
+use Composer\InstalledVersions;
+use DOMDocument;
+use DOMElement;
 use DVDoug\Behat\CodeCoverage\Service\ReportService;
 use PHPUnit\Framework\TestCase;
 use SebastianBergmann\CodeCoverage\CodeCoverage;
@@ -17,6 +20,7 @@ use SebastianBergmann\CodeCoverage\Driver\XdebugNotEnabledException;
 use SebastianBergmann\CodeCoverage\Filter;
 use SebastianBergmann\CodeCoverage\NoCodeCoverageDriverAvailableException;
 use SebastianBergmann\CodeCoverage\NoSupportedDriverAvailableException;
+use SebastianBergmann\CodeCoverage\Version;
 use Symfony\Component\Filesystem\Filesystem;
 
 use function file_get_contents;
@@ -25,6 +29,7 @@ use function glob;
 use function method_exists;
 use function ob_get_clean;
 use function ob_start;
+use function sprintf;
 use function str_contains;
 use function sys_get_temp_dir;
 use function uniqid;
@@ -280,6 +285,15 @@ class ReportServiceTest extends TestCase
         $filesystem->remove($reportDirectory);
 
         $driver = $this->createStub(Driver::class);
+        if (method_exists(Driver::class, 'name')) {
+            $driver->method('name')->willReturn('stub');
+        }
+        if (method_exists(Driver::class, 'version')) {
+            $driver->method('version')->willReturn('1.0');
+        }
+        if (method_exists(Driver::class, 'granularity')) {
+            $driver->method('granularity')->willReturn(Granularity::Line);
+        }
         $coverage = new CodeCoverage($driver, new Filter());
 
         $reportService = new ReportService(
@@ -293,6 +307,38 @@ class ReportServiceTest extends TestCase
 
         $reportService->generateReport($coverage);
         self::assertFileExists($reportDirectory . '/index.xml');
+
+        $document = new DOMDocument();
+        $document->load($reportDirectory . '/index.xml');
+        $build = $document->getElementsByTagNameNS(
+            'https://schema.phpunit.de/coverage/1.0',
+            'build',
+        )->item(0);
+
+        self::assertInstanceOf(DOMElement::class, $build);
+        self::assertSame(
+            sprintf(
+                'Behat Code Coverage %s',
+                InstalledVersions::getPrettyVersion('dvdoug/behat-code-coverage') ?? 'unknown'
+            ),
+            $build->getAttribute('phpunit'),
+        );
+        self::assertSame(Version::id(), $build->getAttribute('coverage'));
+        self::assertNotSame('', $build->getAttribute('time'));
+
+        $runtime = $document->getElementsByTagNameNS(
+            'https://schema.phpunit.de/coverage/1.0',
+            'runtime',
+        )->item(0);
+        self::assertInstanceOf(DOMElement::class, $runtime);
+        self::assertNotSame('', $runtime->getAttribute('name'));
+        self::assertNotSame('', $runtime->getAttribute('version'));
+
+        $driverNode = $document->getElementsByTagNameNS(
+            'https://schema.phpunit.de/coverage/1.0',
+            'driver',
+        )->item(0);
+        self::assertInstanceOf(DOMElement::class, $driverNode);
 
         $filesystem->remove($reportDirectory);
     }
