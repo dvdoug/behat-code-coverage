@@ -242,6 +242,8 @@ class Extension implements ExtensionInterface
 
         if (!$canCollectCodeCoverage) {
             $container->getDefinition(EventSubscriber::class)->setArgument('$coverage', null);
+        } elseif ($input->hasParameterOption(['--rerun', '--rerun-only'])) {
+            $output->writeln('<comment>Behat --rerun and --rerun-only start a new exercise. Coverage reports from this run contain only the scenarios executed now and overwrite reports written by the previous run. To combine coverage, copy serialized reports before rerunning and merge them with phpcov.</comment>');
         }
     }
 
