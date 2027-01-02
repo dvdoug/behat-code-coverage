@@ -66,49 +66,39 @@ class ExtensionTest extends TestCase
 
     public function testXMLIncludeSourceDefaultsToTrueAndRequiresBoolean(): void
     {
-        $tree = (new ConfigurationTree())->getConfigTree(
-            [
-                'code_coverage' => new Extension(),
-            ]
-        );
+        $tree = $this->extensionConfigTree();
         $processor = new Processor();
 
         $config = $processor->process($tree, [
             [
-                'code_coverage' => [
-                    'reports' => [
-                        'xml' => [
-                            'target' => 'coverage-xml',
-                        ],
+                'reports' => [
+                    'xml' => [
+                        'target' => 'coverage-xml',
                     ],
                 ],
             ],
         ]);
-        self::assertTrue($config['code_coverage']['reports']['xml']['includeSource']);
+        self::assertTrue($config['reports']['xml']['includeSource']);
 
         $config = $processor->process($tree, [
             [
-                'code_coverage' => [
-                    'reports' => [
-                        'xml' => [
-                            'target' => 'coverage-xml',
-                            'includeSource' => false,
-                        ],
+                'reports' => [
+                    'xml' => [
+                        'target' => 'coverage-xml',
+                        'includeSource' => false,
                     ],
                 ],
             ],
         ]);
-        self::assertFalse($config['code_coverage']['reports']['xml']['includeSource']);
+        self::assertFalse($config['reports']['xml']['includeSource']);
 
         $this->expectException(InvalidConfigurationException::class);
         $processor->process($tree, [
             [
-                'code_coverage' => [
-                    'reports' => [
-                        'xml' => [
-                            'target' => 'coverage-xml',
-                            'includeSource' => 'false',
-                        ],
+                'reports' => [
+                    'xml' => [
+                        'target' => 'coverage-xml',
+                        'includeSource' => 'false',
                     ],
                 ],
             ],
@@ -117,63 +107,47 @@ class ExtensionTest extends TestCase
 
     public function testHtmlViewsDefaultToBothEnabled(): void
     {
-        $tree = (new ConfigurationTree())->getConfigTree(
+        $config = (new Processor())->process($this->extensionConfigTree(), [
             [
-                'code_coverage' => new Extension(),
-            ]
-        );
-
-        $config = (new Processor())->process($tree, [
-            [
-                'code_coverage' => [
-                    'reports' => [
-                        'html' => [
-                            'target' => 'coverage-html',
-                        ],
+                'reports' => [
+                    'html' => [
+                        'target' => 'coverage-html',
                     ],
                 ],
             ],
         ]);
 
-        self::assertTrue($config['code_coverage']['reports']['html']['fileView']);
-        self::assertTrue($config['code_coverage']['reports']['html']['classView']);
+        self::assertTrue($config['reports']['html']['fileView']);
+        self::assertTrue($config['reports']['html']['classView']);
     }
 
     public function testHtmlViewsAcceptIndependentBooleans(): void
     {
-        $tree = (new ConfigurationTree())->getConfigTree(
-            [
-                'code_coverage' => new Extension(),
-            ]
-        );
+        $tree = $this->extensionConfigTree();
         $processor = new Processor();
 
         $config = $processor->process($tree, [
             [
-                'code_coverage' => [
-                    'reports' => [
-                        'html' => [
-                            'target' => 'coverage-html',
-                            'fileView' => false,
-                            'classView' => true,
-                        ],
+                'reports' => [
+                    'html' => [
+                        'target' => 'coverage-html',
+                        'fileView' => false,
+                        'classView' => true,
                     ],
                 ],
             ],
         ]);
 
-        self::assertFalse($config['code_coverage']['reports']['html']['fileView']);
-        self::assertTrue($config['code_coverage']['reports']['html']['classView']);
+        self::assertFalse($config['reports']['html']['fileView']);
+        self::assertTrue($config['reports']['html']['classView']);
 
         $this->expectException(InvalidConfigurationException::class);
         $processor->process($tree, [
             [
-                'code_coverage' => [
-                    'reports' => [
-                        'html' => [
-                            'target' => 'coverage-html',
-                            'fileView' => 'false',
-                        ],
+                'reports' => [
+                    'html' => [
+                        'target' => 'coverage-html',
+                        'fileView' => 'false',
                     ],
                 ],
             ],
@@ -182,22 +156,14 @@ class ExtensionTest extends TestCase
 
     public function testHtmlViewsCannotBothBeDisabled(): void
     {
-        $tree = (new ConfigurationTree())->getConfigTree(
-            [
-                'code_coverage' => new Extension(),
-            ]
-        );
-
         $this->expectException(InvalidConfigurationException::class);
-        (new Processor())->process($tree, [
+        (new Processor())->process($this->extensionConfigTree(), [
             [
-                'code_coverage' => [
-                    'reports' => [
-                        'html' => [
-                            'target' => 'coverage-html',
-                            'fileView' => false,
-                            'classView' => false,
-                        ],
+                'reports' => [
+                    'html' => [
+                        'target' => 'coverage-html',
+                        'fileView' => false,
+                        'classView' => false,
                     ],
                 ],
             ],
