@@ -419,3 +419,11 @@ makes use of a cache to ameliorate this.
 
 The default ``cache`` directory is ``sys_get_temp_dir() . '/behat-code-coverage-cache'``. You may wish to relocate this
 this to be inside your project workspace.
+
+Command-line options
+--------------------
+``--no-coverage`` skips coverage collection and report writing for that Behat run.
+
+Behat's ``--dry-run`` option, and the equivalent ``testers.skip`` / ``withSkipAllTests()`` setting, skip scenario
+execution while still dispatching scenario events. Behat Code Coverage therefore treats a dry run like
+``--no-coverage``: it does not collect coverage and does not write reports, so an existing report is left unchanged.
