@@ -6,11 +6,13 @@ declare(strict_types=1);
 
 namespace DVDoug\Behat\CodeCoverage\Test;
 
+use Composer\XdebugHandler\XdebugHandler;
 use DVDoug\Behat\CodeCoverage\Extension;
 use DVDoug\Behat\CodeCoverage\Service\ReportService;
 use DVDoug\Behat\CodeCoverage\Subscriber\EventSubscriber;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 use SebastianBergmann\CodeCoverage\CodeCoverage;
 use SebastianBergmann\CodeCoverage\Driver\Granularity;
 use SebastianBergmann\CodeCoverage\Driver\Selector;
@@ -66,49 +68,39 @@ class ExtensionTest extends TestCase
 
     public function testXMLIncludeSourceDefaultsToTrueAndRequiresBoolean(): void
     {
-        $tree = (new ConfigurationTree())->getConfigTree(
-            [
-                'code_coverage' => new Extension(),
-            ]
-        );
+        $tree = $this->extensionConfigTree();
         $processor = new Processor();
 
         $config = $processor->process($tree, [
             [
-                'code_coverage' => [
-                    'reports' => [
-                        'xml' => [
-                            'target' => 'coverage-xml',
-                        ],
+                'reports' => [
+                    'xml' => [
+                        'target' => 'coverage-xml',
                     ],
                 ],
             ],
         ]);
-        self::assertTrue($config['code_coverage']['reports']['xml']['includeSource']);
+        self::assertTrue($config['reports']['xml']['includeSource']);
 
         $config = $processor->process($tree, [
             [
-                'code_coverage' => [
-                    'reports' => [
-                        'xml' => [
-                            'target' => 'coverage-xml',
-                            'includeSource' => false,
-                        ],
+                'reports' => [
+                    'xml' => [
+                        'target' => 'coverage-xml',
+                        'includeSource' => false,
                     ],
                 ],
             ],
         ]);
-        self::assertFalse($config['code_coverage']['reports']['xml']['includeSource']);
+        self::assertFalse($config['reports']['xml']['includeSource']);
 
         $this->expectException(InvalidConfigurationException::class);
         $processor->process($tree, [
             [
-                'code_coverage' => [
-                    'reports' => [
-                        'xml' => [
-                            'target' => 'coverage-xml',
-                            'includeSource' => 'false',
-                        ],
+                'reports' => [
+                    'xml' => [
+                        'target' => 'coverage-xml',
+                        'includeSource' => 'false',
                     ],
                 ],
             ],
@@ -212,7 +204,13 @@ class ExtensionTest extends TestCase
     #[AllowMockObjectsWithoutExpectations]
     public function testContainerBuildsWithCoverageUnavailable(): void
     {
-        $container = $this->coverageContainer();
+        $messages = [];
+        $output = $this->createStub(OutputInterface::class);
+        $output->method('writeln')->willReturnCallback(static function ($message) use (&$messages): void {
+            $messages[] = $message;
+        });
+
+        $container = $this->coverageContainer(null, $output);
         $eventSubscriber = new Definition(EventSubscriber::class);
         $eventSubscriber->setArgument(0, ReportService::class);
         $eventSubscriber->setPublic(true);
@@ -221,16 +219,58 @@ class ExtensionTest extends TestCase
 
         $extension = $this->createPartialMock(Extension::class, ['initCodeCoverage']);
         if (class_exists(NoSupportedDriverAvailableException::class)) {
-            $extension->method('initCodeCoverage')->willThrowException(new NoSupportedDriverAvailableException(Granularity::Line));
+            $driverException = new NoSupportedDriverAvailableException(Granularity::Line);
         } else {
-            $extension->method('initCodeCoverage')->willThrowException(new NoCodeCoverageDriverAvailableException());
+            $driverException = new NoCodeCoverageDriverAvailableException();
         }
+        $extension->method('initCodeCoverage')->willThrowException($driverException);
 
         $extension->process($container);
 
         $container->compile();
 
         self::assertNull($container->getDefinition(EventSubscriber::class)->getArgument(1));
+        self::assertSame(['<comment>' . $driverException->getMessage() . '</comment>'], $messages);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testContainerWarnsToReRunWithXdebugWhenBehatRestarted(): void
+    {
+        $messages = [];
+        $output = $this->createStub(OutputInterface::class);
+        $output->method('writeln')->willReturnCallback(static function ($message) use (&$messages): void {
+            $messages[] = $message;
+        });
+
+        $container = $this->coverageContainer(null, $output);
+        $eventSubscriber = new Definition(EventSubscriber::class);
+        $eventSubscriber->setArgument(0, ReportService::class);
+        $eventSubscriber->setPublic(true);
+        $container->setDefinition(EventSubscriber::class, $eventSubscriber);
+        $this->configureCoverageParameters($container, false, false, false);
+
+        $extension = $this->createPartialMock(Extension::class, ['initCodeCoverage']);
+        if (class_exists(NoSupportedDriverAvailableException::class)) {
+            $driverException = new NoSupportedDriverAvailableException(Granularity::Line);
+        } else {
+            $driverException = new NoCodeCoverageDriverAvailableException();
+        }
+        $extension->method('initCodeCoverage')->willThrowException($driverException);
+
+        $skipped = new ReflectionProperty(XdebugHandler::class, 'skipped');
+        $previous = $skipped->getValue();
+        $skipped->setValue(null, '3.2.0');
+
+        try {
+            $extension->process($container);
+        } finally {
+            $skipped->setValue(null, $previous);
+        }
+
+        $container->compile();
+
+        self::assertNull($container->getDefinition(EventSubscriber::class)->getArgument(1));
+        self::assertSame(['<comment>' . $driverException->getMessage() . '; re-run Behat with --xdebug</comment>'], $messages);
     }
 
     private function extensionConfigTree(): NodeInterface

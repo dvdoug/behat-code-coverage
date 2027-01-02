@@ -5,6 +5,7 @@
 - Added `includeSource` option to XML report configuration
 
 ### Fixed
+- When Behat's restart unloaded Xdebug, the missing-driver warning now tells you to re-run Behat with `--xdebug`
 - `includeUncoveredFiles` is now a boolean setting, so values such as the string `"false"` are rejected instead of being treated as true
 - Honour the Crap4j `threshold` option and generate `serialized` reports when php-code-coverage 12 is installed
 - Honour the text report `target` option when php-code-coverage 12 is installed
