@@ -10,6 +10,7 @@ return (new Config())
     ->withProfile((new Profile('default'))
         ->withExtension(new Extension(CodeCoverageExtension::class, [
             'cache' => 'build/behat-code-coverage-cache',
+            'disableCodeCoverageIgnore' => false,
             'filter' => [
                 'include' => [
                     'directories' => [

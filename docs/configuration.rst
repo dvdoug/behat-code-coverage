@@ -127,6 +127,32 @@ By default uncovered files are **included**.
   suite. This means that they have not been analysed by the coverage driver for detection of things like executable vs
   non-executable lines, dead code detection or calculation of branches and paths.
 
+Ignoring code
+-------------
+php-code-coverage honours ``@codeCoverageIgnore``, ``@codeCoverageIgnoreStart`` and ``@codeCoverageIgnoreEnd`` comments,
+and the ``#[PHPUnit\Framework\Attributes\CodeCoverageIgnore]`` attribute, and leaves matching lines out of the coverage
+report. This is the same default as PHPUnit.
+
+To include that code in the report anyway, set ``disableCodeCoverageIgnore`` to ``true``. This matches PHPUnit's
+``disableCodeCoverageIgnore`` coverage setting. The default is ``false``.
+
+.. code:: php
+
+    use Behat\Config\Config;
+    use Behat\Config\Extension;
+    use Behat\Config\Profile;
+    use Behat\Config\Suite;
+    use DVDoug\Behat\CodeCoverage\Extension as CodeCoverageExtension;
+
+    return (new Config())
+        ->withProfile((new Profile('default'))
+            ->withExtension(new Extension(CodeCoverageExtension::class, [
+                'disableCodeCoverageIgnore' => false, // defaults to false
+            ])));
+
+This setting is applied on every supported php-code-coverage version. Ignoring ``@deprecated`` code is a separate
+php-code-coverage option.
+
 Reports
 -------
 Behat Code Coverage allows you to generate reports in any/all of the report formats provided by ``php-code-coverage``.

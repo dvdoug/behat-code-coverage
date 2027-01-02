@@ -3,6 +3,7 @@
 ## [Unreleased] - 2026-xx-xx
 ### Added
 - Added `includeSource` option to XML report configuration
+- Added `disableCodeCoverageIgnore` to stop honouring `@codeCoverageIgnore` comments and `#[CodeCoverageIgnore]` attributes, matching PHPUnit
 
 ### Fixed
 - `includeUncoveredFiles` is now a boolean setting, so values such as the string `"false"` are rejected instead of being treated as true

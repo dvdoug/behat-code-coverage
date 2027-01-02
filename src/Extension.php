@@ -50,6 +50,7 @@ class Extension implements ExtensionInterface
 
         $container->setParameter('behat.code_coverage.config.filter', $config['filter']);
         $container->setParameter('behat.code_coverage.config.branchAndPathCoverage', $config['branchAndPathCoverage']);
+        $container->setParameter('behat.code_coverage.config.disableCodeCoverageIgnore', $config['disableCodeCoverageIgnore']);
         $container->setParameter('behat.code_coverage.config.reports', $config['reports'] ?? []);
         $container->setParameter('behat.code_coverage.config.cache', $config['cache']);
     }
@@ -63,6 +64,9 @@ class Extension implements ExtensionInterface
                 ->end()
                 ->booleanNode('branchAndPathCoverage')
                   ->defaultNull() // use null to mean auto
+                ->end()
+                ->booleanNode('disableCodeCoverageIgnore')
+                    ->defaultFalse()
                 ->end()
                 ->arrayNode('filter')
                     ->addDefaultsIfNotSet()
@@ -224,17 +228,18 @@ class Extension implements ExtensionInterface
 
         $filterConfig = $container->getParameter('behat.code_coverage.config.filter');
         $branchPathConfig = $container->getParameter('behat.code_coverage.config.branchAndPathCoverage');
+        $disableCodeCoverageIgnore = $container->getParameter('behat.code_coverage.config.disableCodeCoverageIgnore');
         $cacheDir = $container->getParameter('behat.code_coverage.config.cache');
 
         $canCollectCodeCoverage = !$input->hasParameterOption('--no-coverage');
         if ($canCollectCodeCoverage) {
             try {
-                $this->initCodeCoverage(new Filter(), $filterConfig, $branchPathConfig, $cacheDir, $output);
+                $this->initCodeCoverage(new Filter(), $filterConfig, $branchPathConfig, $disableCodeCoverageIgnore, $cacheDir, $output);
 
                 $codeCoverageDefinition = $container->getDefinition(CodeCoverage::class);
                 $filterDefinition = $container->getDefinition(Filter::class);
                 $codeCoverageDefinition->setFactory([new Reference(self::class), 'initCodeCoverage']);
-                $codeCoverageDefinition->setArguments([$filterDefinition, $filterConfig, $branchPathConfig, $cacheDir, $output]);
+                $codeCoverageDefinition->setArguments([$filterDefinition, $filterConfig, $branchPathConfig, $disableCodeCoverageIgnore, $cacheDir, $output]);
             } catch (NoSupportedDriverAvailableException|NoCodeCoverageDriverAvailableException|XdebugNotEnabledException|XdebugNotAvailableException $e) {
                 $output->writeln("<comment>{$e->getMessage()}</comment>");
                 $canCollectCodeCoverage = false;
@@ -246,7 +251,7 @@ class Extension implements ExtensionInterface
         }
     }
 
-    public function initCodeCoverage(Filter $filter, array $filterConfig, ?bool $branchPathConfig, string $cacheDir, OutputInterface $output): CodeCoverage
+    public function initCodeCoverage(Filter $filter, array $filterConfig, ?bool $branchPathConfig, bool $disableCodeCoverageIgnore, string $cacheDir, OutputInterface $output): CodeCoverage
     {
         $files = [];
 
@@ -289,6 +294,12 @@ class Extension implements ExtensionInterface
 
         $codeCoverage = new CodeCoverage($driver, $filter);
         $codeCoverage->cacheStaticAnalysis($cacheDir);
+
+        if ($disableCodeCoverageIgnore) {
+            $codeCoverage->disableAnnotationsForIgnoringCode();
+        } else {
+            $codeCoverage->enableAnnotationsForIgnoringCode();
+        }
 
         if ($filterConfig['includeUncoveredFiles']) {
             $codeCoverage->includeUncoveredFiles();
