@@ -216,6 +216,8 @@ basis. It is configured by setting the ``html`` key. The default values are outl
                             'breadcrumbsDark' => 'var(--bs-gray-800)',
                         ],
                         'customCSSFile' => null,  // defaults to null, i.e. no custom CSS file
+                        'fileView' => true,
+                        'classView' => true,
                     ],
                 ],
             ])));
@@ -228,6 +230,13 @@ basis. It is configured by setting the ``html`` key. The default values are outl
 
   .. note::
     The ``colors`` and ``customCSSFile`` settings are only available from php-code-coverage v10
+
+* ``fileView`` and ``classView`` select which HTML views are generated. Both default to ``true``, matching
+  php-code-coverage. At least one of them must remain enabled.
+
+  .. note::
+    ``fileView`` and ``classView`` are applied when php-code-coverage 14.3 or later is installed. php-code-coverage
+    12.5 and 14.0 to 14.2 always generate the file-oriented HTML report and ignore these settings.
 
 (Open)Clover
 ^^^^^^^^^^^^

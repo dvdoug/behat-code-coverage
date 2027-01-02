@@ -15,6 +15,7 @@ use SebastianBergmann\CodeCoverage\Report\Facade;
 use SebastianBergmann\CodeCoverage\Report\Html\Colors;
 use SebastianBergmann\CodeCoverage\Report\Html\CustomCssFile;
 use SebastianBergmann\CodeCoverage\Report\Html\Facade as HtmlFacade;
+use SebastianBergmann\CodeCoverage\Report\Html\Views;
 use SebastianBergmann\CodeCoverage\Report\OpenClover;
 use SebastianBergmann\CodeCoverage\Report\PHP;
 use SebastianBergmann\CodeCoverage\Report\Text;
@@ -24,6 +25,7 @@ use SebastianBergmann\CodeCoverage\Serialization\Serializer;
 use RuntimeException;
 
 use function dirname;
+use function enum_exists;
 use function file_put_contents;
 use function is_dir;
 use function mkdir;
@@ -95,16 +97,29 @@ class ReportService
                     } else {
                         $customCss = CustomCssFile::default();
                     }
-                    $facade->renderHtml(
-                        $config['target'],
-                        sprintf(
-                            ' and <a href="https://behat.cc">Behat Code Coverage %s</a>',
-                            InstalledVersions::getPrettyVersion('dvdoug/behat-code-coverage')
-                        ),
-                        $colors,
-                        $thresholds,
-                        $customCss
+                    $generator = sprintf(
+                        ' and <a href="https://behat.cc">Behat Code Coverage %s</a>',
+                        InstalledVersions::getPrettyVersion('dvdoug/behat-code-coverage')
                     );
+                    // Views was added in php-code-coverage 14.3. Passing it on 14.0-14.2 is an ArgumentCountError.
+                    if (enum_exists(Views::class)) {
+                        $facade->renderHtml(
+                            $config['target'],
+                            $generator,
+                            $colors,
+                            $thresholds,
+                            $customCss,
+                            $this->htmlViews($config)
+                        );
+                    } else {
+                        $facade->renderHtml(
+                            $config['target'],
+                            $generator,
+                            $colors,
+                            $thresholds,
+                            $customCss
+                        );
+                    }
                     break;
                 case 'text':
                     $thresholds = Thresholds::from(
@@ -121,6 +136,22 @@ class ReportService
                     break;
             }
         }
+    }
+
+    private function htmlViews(array $config): Views
+    {
+        $fileView = $config['fileView'] ?? true;
+        $classView = $config['classView'] ?? true;
+
+        if ($fileView && $classView) {
+            return Views::FileViewAndClassView;
+        }
+
+        if ($classView) {
+            return Views::OnlyClassView;
+        }
+
+        return Views::OnlyFileView;
     }
 
     private function generateReportPreV14(CodeCoverage $coverage): void

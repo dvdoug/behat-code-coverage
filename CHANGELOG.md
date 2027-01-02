@@ -2,6 +2,7 @@
 
 ## [Unreleased] - 2026-xx-xx
 ### Added
+- Added `fileView` and `classView` options to HTML report configuration. They are applied when php-code-coverage 14.3 or later is installed
 - Added `includeSource` option to XML report configuration
 
 ### Fixed
